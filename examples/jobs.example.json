@@ -1,0 +1,12 @@
+[
+  {
+    "name": "w1-review-auth",
+    "brief": "只读评审当前目录的 auth 改动。列问题清单，按严重度排序，写入报告文件。",
+    "cwd": "A:\\repo"
+  },
+  {
+    "name": "w1-impl-parser",
+    "brief": "按 spec.md 实现解析器。先跑测试，再写报告，说明改了哪些文件和测试结果。",
+    "cwd": "A:\\worktree-parser"
+  }
+]

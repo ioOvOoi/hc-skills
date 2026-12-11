@@ -1,6 +1,6 @@
 ---
 name: hc-pi
-description: "在 herdr-core（hc）终端里启动、派活、等待、收结果、关闭另一个 pi worker。用于并行、隔离目录、长任务，或替掉 subagent 工具：hc run --bg -- pi → send → wait → 读报告 → kill。触发词：hc、herdr、派发、另一个 pi、并行 agent、worker、子 agent、隔离 worktree。"
+description: "在 herdr-core（hc）终端里启动、派活、等待、收结果、关闭另一个 pi worker。用于并行、隔离目录、长任务，或替代 subagent 工具：spawn → send → wait → 读报告文件 → kill。仅用于 pi 调另一个 pi；普通后台命令或通用终端控制改用 hc，调用 agy/codex/gemini/cursor-agent 等外部 CLI 改用 hc-cli。"
 ---
 
 # hc-pi
@@ -11,7 +11,7 @@ description: "在 herdr-core（hc）终端里启动、派活、等待、收结�
 
 - 你在 hc 终端里：`$env:HC_TERMINAL_ID` 有值。
 - `hc` 在 PATH（`hc --version`，本机实测 0.1.23）。
-- `node` 在 PATH（脚本零依赖）。
+- `node` 在 PATH（脚本零依赖，单目录自包含）。
 
 不满足就不要用本 skill，直接在当前会话做。
 
@@ -26,7 +26,8 @@ node $S spawn review-auth --cwd A:\repo
 # 2. 派活。brief 里写清目标、边界、完成条件。
 node $S ask review-auth --file A:\briefs\review-auth.md --out A:\reports --timeout 900
 
-# 3. 读返回的 content / report 路径；worker 已自动关闭。
+# 3. 读返回的 content / report 路径；手动模式完成后记得 stop。
+node $S stop review-auth
 ```
 
 `ask` 返回 JSON：`ok`、`stage`（`done` / `blocked` / `error` / `timeout` / `no-report`）、`report`、`content`。
@@ -50,13 +51,15 @@ node $S fanout A:\jobs.json --max 4 --out A:\reports
 - **阻塞或报错要读屏**，不要重试同一条命令：
 
   ```powershell
+  hc ls --all --table
   hc read <name>
   hc send <name> "继续，按原 brief 收尾"
   hc kill <name>
+  hc rm <name>
   ```
 
 ## 文件
 
 - `scripts/hc-pi.mjs`：`spawn` / `ask` / `stop` / `fanout`。
-- `references/hc-commands.md`：hc 常用命令与已验证的坑。
-- `references/flow.md`：jobs.json 与 result.json 字段。
+- `references/flow.md`：`jobs.json` 与 `result.json` 字段。
+- 通用 `hc` 命令速查见 `hc` skill（或直接跑 `hc --skill`）。

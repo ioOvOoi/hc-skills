@@ -1,18 +1,31 @@
 #!/usr/bin/env node
 // hc-pi：用 hc 启动、派活、收结果、关闭 pi worker。
-// 支持 preset（模型/思考/插件/技能/工具/角色提示词）、父子命名、插件开关。
+// 三层分离：
+//   1. 角色提示词：读取 .pi/agents/<role>.md 或 ~/.pi/agent/agents/<role>.md（剥离 frontmatter）
+//   2. 模型与插件对照 map：读取 hc-pi-profiles.json（模型/thinking/extensions/skills/mcp/tools）
+//   3. 任务正文：ask / fanout 传入 brief 与报告契约
 // 零依赖，Windows 可用。所有命令输出 JSON 到 stdout，进度写 stderr。
 import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
-import { tmpdir } from "node:os";
+import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = resolve(HERE, "..");
-const PRESET_DIR = join(SKILL_ROOT, "presets");
-const BRIEF_DIR = join(SKILL_ROOT, "briefs");
+const FALLBACK_PROFILES = join(SKILL_ROOT, "profiles.example.json");
 const HC = process.env.HC_BIN || "hc";
+
+function agentDir() {
+  return process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
+}
+
+function expandPath(p) {
+  const s = String(p).trim();
+  if (s === "~") return homedir();
+  if (s.startsWith("~/") || s.startsWith("~\\")) return join(homedir(), s.slice(2));
+  return s;
+}
 
 function hc(args) {
   return new Promise((done) =>
@@ -32,7 +45,10 @@ async function hcJson(args) {
 function parse(argv) {
   const pos = [];
   const opt = {};
-  const flags = new Set(["keep", "rm", "no-mcp", "no-skills", "no-context-files", "approve", "no-approve", "die-with-parent"]);
+  const flags = new Set([
+    "keep", "rm", "no-mcp", "no-skills", "no-context-files",
+    "approve", "no-approve", "die-with-parent",
+  ]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith("--")) {
@@ -49,31 +65,117 @@ const log = (m) => process.stderr.write(`hc-pi: ${m}\n`);
 const out = (o) => process.stdout.write(`${JSON.stringify(o, null, 2)}\n`);
 const die = (m, code = 2) => { log(m); process.exit(code); };
 
-// ---------- preset ----------
-
-function listPresets() {
-  if (!existsSync(PRESET_DIR)) return [];
-  return readdirSync(PRESET_DIR)
-    .filter((f) => f.endsWith(".json"))
-    .map((f) => {
-      const name = f.slice(0, -5);
-      let description = "";
-      try { description = JSON.parse(readFileSync(join(PRESET_DIR, f), "utf8")).description || ""; } catch { /* 忽略坏文件 */ }
-      return { name, description };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+function splitList(v) {
+  if (Array.isArray(v)) return v.map((s) => String(s).trim()).filter(Boolean);
+  if (typeof v === "string") return v.split(",").map((s) => s.trim()).filter(Boolean);
+  return [];
 }
 
-function loadPreset(name) {
-  if (!name) return {};
-  const file = join(PRESET_DIR, `${name}.json`);
-  if (!existsSync(file)) die(`未知 preset: ${name}（可选: ${listPresets().map((p) => p.name).join(", ") || "无"}）`);
-  const p = JSON.parse(readFileSync(file, "utf8"));
-  if (p.brief) {
-    p.briefFile = resolve(BRIEF_DIR, p.brief);
-    if (!existsSync(p.briefFile)) die(`preset ${name} 的 brief 不存在: ${p.briefFile}`);
+function unique(arr) {
+  return [...new Set(arr)];
+}
+
+// ---------- 对照 map（hc-pi-profiles.json）与 agents/*.md ----------
+
+function findProfileMapPath(cwd) {
+  const candidates = [
+    process.env.HC_PI_PROFILES ? resolve(expandPath(process.env.HC_PI_PROFILES)) : null,
+    cwd ? join(resolve(cwd), ".pi", "hc-pi-profiles.json") : null,
+    join(agentDir(), "hc-pi-profiles.json"),
+    FALLBACK_PROFILES,
+  ].filter(Boolean);
+  return candidates.find((p) => existsSync(p)) || null;
+}
+
+function loadProfileMap(cwd) {
+  const path = findProfileMapPath(cwd);
+  if (!path) return { source: null, default: {}, profiles: {} };
+  const raw = JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
+  return {
+    source: path,
+    default: raw.default || {},
+    profiles: raw.profiles || {},
+  };
+}
+
+function findAgentFile(agentName, cwd) {
+  if (!agentName) return null;
+  const candidates = [
+    process.env.HC_PI_AGENTS_DIR ? join(resolve(expandPath(process.env.HC_PI_AGENTS_DIR)), `${agentName}.md`) : null,
+    cwd ? join(resolve(cwd), ".pi", "agents", `${agentName}.md`) : null,
+    join(agentDir(), "agents", `${agentName}.md`),
+  ].filter(Boolean);
+  return candidates.find((p) => existsSync(p)) || null;
+}
+
+function prepareAgentPrompt(agentName, cwd) {
+  const src = findAgentFile(agentName, cwd);
+  if (!src) return null;
+  const raw = readFileSync(src, "utf8");
+  const body = raw.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n*/, "").trim();
+  if (!body) return null;
+  const dir = join(tmpdir(), "hc-pi", "prompts");
+  mkdirSync(dir, { recursive: true });
+  const promptFile = join(dir, `${sanitizeName(agentName)}.md`);
+  writeFileSync(promptFile, `${body}\n`, "utf8");
+  return { sourceFile: src, promptFile };
+}
+
+function listAvailableAgents(cwd) {
+  const dirs = [
+    process.env.HC_PI_AGENTS_DIR ? resolve(expandPath(process.env.HC_PI_AGENTS_DIR)) : null,
+    cwd ? join(resolve(cwd), ".pi", "agents") : null,
+    join(agentDir(), "agents"),
+  ].filter((d) => d && existsSync(d));
+  const seen = new Map();
+  for (const d of dirs) {
+    for (const f of readdirSync(d)) {
+      if (f.endsWith(".md")) {
+        const name = f.slice(0, -3);
+        if (!seen.has(name)) seen.set(name, join(d, f));
+      }
+    }
   }
-  return p;
+  return seen;
+}
+
+function resolveProfile(name, cwd) {
+  const map = loadProfileMap(cwd);
+  if (!name) return { ...(map.default || {}), _mapSource: map.source };
+  const entry = map.profiles[name];
+  if (entry) {
+    return { ...(map.default || {}), ...entry, _profileName: name, _mapSource: map.source };
+  }
+  // 未写进 map 但 agents/<name>.md 存在时，自动套用 default + agent=name
+  if (findAgentFile(name, cwd)) {
+    return { ...(map.default || {}), agent: name, _profileName: name, _mapSource: map.source };
+  }
+  const known = unique([...Object.keys(map.profiles), ...listAvailableAgents(cwd).keys()]).sort();
+  die(`未知 profile/agent: ${name}（可选: ${known.join(", ") || "无"}）`);
+}
+
+function listProfiles(cwd) {
+  const map = loadProfileMap(cwd);
+  const agents = listAvailableAgents(cwd);
+  const names = unique([...Object.keys(map.profiles), ...agents.keys()]).sort();
+  return {
+    source: map.source,
+    default: map.default,
+    profiles: names.map((name) => {
+      const p = map.profiles[name] || {};
+      const agentName = p.agent !== undefined ? p.agent : (agents.has(name) ? name : null);
+      return {
+        name,
+        description: p.description || "",
+        agent: agentName,
+        agentFile: agentName ? (findAgentFile(agentName, cwd) || null) : null,
+        model: p.model || map.default?.model || null,
+        thinking: p.thinking || map.default?.thinking || null,
+        extensions: p.extensions !== undefined ? p.extensions : (map.default?.extensions || "inherit"),
+        addExtensions: p.addExtensions || [],
+      };
+    }),
+  };
 }
 
 // ---------- 命名 ----------
@@ -107,75 +209,88 @@ async function parentLabel() {
   return parentCache;
 }
 
-async function buildNames(opt) {
+async function buildNames(opt, profile) {
   const parent = opt.parent ? sanitizeName(opt.parent) : await parentLabel();
-  const rawRole = opt.role || (opt.preset && opt.preset !== "minimal" ? opt.preset : "");
+  const profileName = opt.profile || opt.preset;
+  const rawRole = opt.role || profile?.agent || (profileName && profileName !== "minimal" ? profileName : "");
   const role = rawRole ? sanitizeName(rawRole) : "";
   const slug = opt.slug ? sanitizeName(opt.slug) : "";
   const parts = [parent];
   if (role) parts.push(slug ? `${role}-${slug}` : role);
   else if (slug) parts.push(slug);
   const term = clip(parts.join("."));
-  const label = `[${parent}] ${role || opt.preset || "worker"}${slug ? `: ${slug}` : ""}`;
+  const label = `[${parent}] ${role || profileName || "worker"}${slug ? `: ${slug}` : ""}`;
   return { parent, role, slug, term, label };
-}
-
-function splitList(v) {
-  if (Array.isArray(v)) return v.map((s) => String(s).trim()).filter(Boolean);
-  if (typeof v === "string") return v.split(",").map((s) => s.trim()).filter(Boolean);
-  return [];
 }
 
 // ---------- pi 参数 ----------
 
-function buildPiArgs(n, preset, opt) {
+function buildPiArgs(n, profile, opt, promptInfo) {
   const args = ["--name", n.label];
 
-  const model = opt.model || preset.model;
+  const model = opt.model || profile.model;
   if (model) args.push("--model", model);
-  const thinking = opt.thinking || preset.thinking;
+  const thinking = opt.thinking || profile.thinking;
   if (thinking) args.push("--thinking", thinking);
 
-  // 插件：inherit（默认）/ none / 路径或 builtin: 列表
-  const ext = opt.ext !== undefined ? opt.ext : (opt.extensions !== undefined ? opt.extensions : preset.extensions);
+  // 插件：
+  //   inherit + addExtensions -> 保留默认插件，额外挂载 -e（主 agent 没有的也能加）
+  //   none + addExtensions    -> --no-extensions，仅挂载 addExtensions
+  //   数组 / 字符串白名单      -> --no-extensions，挂载指定列表 (+ addExtensions)
+  const ext = opt.ext !== undefined ? opt.ext : (opt.extensions !== undefined ? opt.extensions : profile.extensions);
+  const addExt = unique([
+    ...splitList(profile.addExtensions),
+    ...splitList(opt["add-ext"]),
+  ].map(expandPath));
+
   if (ext === "none") {
     args.push("--no-extensions");
+    for (const e of addExt) args.push("-e", e);
   } else if (ext && ext !== "inherit") {
-    const items = splitList(ext);
+    const items = unique([...splitList(ext).map(expandPath), ...addExt]);
     if (items.length) {
       args.push("--no-extensions");
       for (const e of items) args.push("-e", e);
     }
+  } else {
+    for (const e of addExt) args.push("-e", e);
   }
 
-  // 技能：inherit / none / 路径列表
-  const skills = opt.skills !== undefined ? opt.skills : (opt.skill !== undefined ? opt.skill : preset.skills);
+  // 技能：支持 inherit / none / 白名单，以及 addSkills 仅追加
+  const skills = opt.skills !== undefined ? opt.skills : (opt.skill !== undefined ? opt.skill : profile.skills);
+  const addSkills = unique([
+    ...splitList(profile.addSkills),
+    ...splitList(opt["add-skill"]),
+  ].map(expandPath));
+
   if (skills === "none" || opt["no-skills"]) {
     args.push("--no-skills");
+    for (const s of addSkills) args.push("--skill", s);
   } else if (skills && skills !== "inherit") {
-    const items = splitList(skills);
+    const items = unique([...splitList(skills).map(expandPath), ...addSkills]);
     if (items.length) {
       args.push("--no-skills");
       for (const s of items) args.push("--skill", s);
     }
+  } else {
+    for (const s of addSkills) args.push("--skill", s);
   }
 
-  if (preset.mcp === false || opt["no-mcp"]) args.push("--no-mcp");
-  if (preset.contextFiles === false || opt["no-context-files"]) args.push("--no-context-files");
+  if (profile.mcp === false || opt["no-mcp"]) args.push("--no-mcp");
+  if (profile.contextFiles === false || opt["no-context-files"]) args.push("--no-context-files");
   if (opt.approve) args.push("--approve");
-  else if (opt["no-approve"] || preset.approve === false) args.push("--no-approve");
-  else if (preset.approve === true) args.push("--approve");
+  else if (opt["no-approve"] || profile.approve === false) args.push("--no-approve");
+  else if (profile.approve === true) args.push("--approve");
 
-  const tools = splitList(opt.tools || preset.tools);
+  const tools = splitList(opt.tools || profile.tools);
   if (tools.length) args.push("--tools", tools.join(","));
 
-  const exclude = splitList(opt["exclude-tools"] || preset.excludeTools);
+  const exclude = splitList(opt["exclude-tools"] || profile.excludeTools);
   if (exclude.length) args.push("--exclude-tools", exclude.join(","));
 
-  const brief = preset.briefFile;
-  if (brief) args.push("--append-system-prompt", brief);
+  if (promptInfo?.promptFile) args.push("--append-system-prompt", promptInfo.promptFile);
 
-  if (Array.isArray(preset.extraArgs)) args.push(...preset.extraArgs);
+  if (Array.isArray(profile.extraArgs)) args.push(...profile.extraArgs);
   return args;
 }
 
@@ -186,9 +301,14 @@ async function tail(name, lines = 40) {
   return r.stdout.split(/\r?\n/).slice(-lines).join("\n").trim();
 }
 
-async function spawn(name, opt, preset = loadPreset(opt.preset)) {
-  const n = await buildNames({ ...opt, slug: opt.slug || name });
-  const piArgs = buildPiArgs(n, preset, opt);
+async function spawn(name, opt, profileOverride) {
+  const profileName = opt.profile || opt.preset;
+  const profile = profileOverride || resolveProfile(profileName, opt.cwd);
+  const agentName = opt.agent !== undefined ? opt.agent : profile.agent;
+  const promptInfo = agentName ? prepareAgentPrompt(agentName, opt.cwd) : null;
+
+  const n = await buildNames({ ...opt, slug: opt.slug || name }, profile);
+  const piArgs = buildPiArgs(n, profile, opt, promptInfo);
   const hcArgs = ["run", "--bg", "--name", n.term];
   // hc 默认让子终端随父终端程序结束一起死；长任务要能活过主会话重启。
   // 注意：hc 的 --keep 是「恢复丢失终端」，不是「活过父进程」，别混用。
@@ -199,8 +319,12 @@ async function spawn(name, opt, preset = loadPreset(opt.preset)) {
   const r = await hcJson(hcArgs);
   if (r.code !== 0) return { ok: false, stage: "run", detail: (r.stderr || r.stdout).trim() };
 
-  // 标签便于 herdr 侧栏筛选（失败不影响主流程）
-  await hc(["label", n.term, `role=${n.role || "worker"}`, `parent=${n.parent}`, `preset=${opt.preset || "none"}`]);
+  await hc([
+    "label", n.term,
+    `role=${n.role || "worker"}`,
+    `parent=${n.parent}`,
+    `profile=${profileName || "none"}`,
+  ]);
 
   // pi 启动要几秒到几十秒，按小块 wait 直到 idle/done 或超时。
   let left = Number(opt["ready-timeout"] || 180);
@@ -213,16 +337,22 @@ async function spawn(name, opt, preset = loadPreset(opt.preset)) {
     left -= 10;
     if (left <= 0) return { ok: false, stage: "ready-timeout", status: st, name: n.term, detail: await tail(n.term) };
   }
-  return { ok: true, name: n.term, label: n.label, preset: opt.preset || null, status: "ready" };
+  return {
+    ok: true,
+    name: n.term,
+    label: n.label,
+    profile: profileName || null,
+    agentFile: promptInfo?.sourceFile || null,
+    status: "ready",
+  };
 }
 
 // 派活：brief 包上「写报告文件」的契约，再 send、wait、读报告。
-async function ask(name, brief, opt, preset = loadPreset(opt.preset)) {
+async function ask(name, brief, opt) {
   const dir = resolve(opt.out || join(tmpdir(), "hc-pi"));
   mkdirSync(dir, { recursive: true });
   const report = join(dir, `${sanitizeName(name)}.md`);
-  const extra = preset.brief ? `\n\n角色要求见系统提示中的 ${preset.brief}。` : "";
-  const full = `${brief}${extra}\n\n完成后把最终报告写入文件 ${report}（UTF-8，写完再结束本轮）。不要再派发子任务。`;
+  const full = `${brief}\n\n完成后把最终报告写入文件 ${report}（UTF-8，写完再结束本轮）。不要再派发子任务。`;
 
   const s = await hcJson(["send", name, full]);
   if (s.code !== 0) return { ok: false, stage: "send", detail: (s.stderr || s.stdout).trim() };
@@ -255,7 +385,7 @@ async function stop(name, opt = {}) {
   return { ok: r.code === 0, name, removed: Boolean(opt.rm), detail: r.code === 0 ? undefined : (r.stderr || r.stdout).trim() };
 }
 
-// 并发池：jobs = [{name, brief, cwd?, preset?, role?, model?, thinking?, extensions?}]
+// 并发池：jobs = [{name, brief, profile?, preset?, agent?, cwd?, role?, model?, thinking?, extensions?, addExtensions?}]
 async function fanout(file, opt) {
   const jobs = JSON.parse(readFileSync(file, "utf8"));
   const max = Number(opt.max || 4);
@@ -266,14 +396,15 @@ async function fanout(file, opt) {
     while (next < jobs.length) {
       const j = jobs[next++];
       const o = { ...opt, ...j };
-      const preset = loadPreset(j.preset);
-      const presetFull = { ...preset, ...j, brief: preset.brief, preset: undefined };
+      const profileName = j.profile || j.preset;
+      const base = resolveProfile(profileName, o.cwd);
+      const profileFull = { ...base, ...j, profile: undefined, preset: undefined };
       log(`start ${j.name}`);
-      const sp = await spawn(j.name, o, presetFull);
+      const sp = await spawn(j.name, o, profileFull);
       let res = sp;
-      if (sp.ok) res = await ask(sp.name, j.brief, o, presetFull);
+      if (sp.ok) res = await ask(sp.name, j.brief, o);
       if (!opt.keep) await stop(sp.name || j.name, {});
-      results.push({ name: j.name, preset: j.preset || null, ...res });
+      results.push({ name: j.name, profile: profileName || null, ...res });
       log(`end ${j.name}: ${res.stage || "ok"}`);
     }
   }
@@ -290,9 +421,12 @@ const [cmd, a, b] = pos;
 const briefOf = (x) => (opt.file ? readFileSync(opt.file, "utf8") : x);
 
 switch (cmd) {
-  case "presets": out({ ok: true, presets: listPresets() }); break;
+  case "profiles":
+  case "presets":
+    out({ ok: true, ...listProfiles(opt.cwd) });
+    break;
   case "spawn":
-    if (!a) die("usage: spawn <name> [--preset P] [--role R] [--cwd D] [--model M] [--thinking T] [--ext none|a,b] [--no-mcp] [--no-skills] [--tools a,b]");
+    if (!a) die("usage: spawn <name> [--profile P] [--agent A] [--role R] [--cwd D] [--model M] [--thinking T] [--ext inherit|none|a,b] [--add-ext a,b] [--no-mcp] [--no-skills] [--tools a,b]");
     { const r = await spawn(a, opt); out(r); process.exit(r.ok ? 0 : 1); }
     break;
   case "ask":
@@ -308,5 +442,5 @@ switch (cmd) {
     { const r = await fanout(a, opt); out(r); process.exit(r.ok ? 0 : 1); }
     break;
   default:
-    die("usage: hc-pi.mjs presets|spawn|ask|stop|fanout ...");
+    die("usage: hc-pi.mjs profiles|spawn|ask|stop|fanout ...");
 }

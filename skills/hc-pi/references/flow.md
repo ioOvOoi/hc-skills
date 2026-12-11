@@ -1,4 +1,4 @@
-# 批量任务与结果
+# 批量任务与对照 Map
 
 ## jobs.json
 
@@ -6,21 +6,22 @@
 [
   {
     "name": "rev-auth",
-    "preset": "reviewer",
+    "profile": "reviewer",
     "cwd": "A:\\repo",
     "brief": "只读评审 auth 改动，输出问题清单。"
   },
   {
     "name": "impl-parser",
-    "preset": "worker",
+    "profile": "worker",
     "cwd": "A:\\worktree-parser",
     "brief": "按 spec.md 实现解析器，跑测试后写报告。",
     "model": "magpie/group/backend",
-    "thinking": "high"
+    "thinking": "high",
+    "addExtensions": ["~/.pi/agent/extensions/extra-helper.ts"]
   },
   {
     "name": "probe-1",
-    "preset": "minimal",
+    "profile": "minimal",
     "brief": "只回答：1+1 等于几。"
   }
 ]
@@ -28,18 +29,33 @@
 
 - `name` 必填，作为 slug；终端名由父名、角色和 slug 拼成。
 - `brief` 必填。
-- `preset` 可选，取 `presets/` 下的名字。
+- `profile`（兼容 `preset`）可选，取 `hc-pi-profiles.json` 下的名字，或 `~/.pi/agent/agents/` 下的 `.md` 角色名。
 - `fanout` 参数：`--max`（默认 `4`）、`--out`（输出目录）、`--keep`（完成后保留终端不自动 `hc kill`）。
-- job 字段覆盖 preset 同名字段：`role`、`model`、`thinking`、`extensions`、`skills`、`tools`、`excludeTools`、`mcp`、`contextFiles`、`approve`。
+- job 字段覆盖对照 map 同名字段：`agent`、`role`、`model`、`thinking`、`extensions`、`addExtensions`、`skills`、`addSkills`、`tools`、`excludeTools`、`mcp`、`contextFiles`、`approve`。
 - `cwd` 缺省时继承当前目录。
+
+## hc-pi-profiles.json 查找顺序
+
+1. 环境变量 `HC_PI_PROFILES`
+2. `<cwd>/.pi/hc-pi-profiles.json`
+3. `~/.pi/agent/hc-pi-profiles.json`
+4. skill 内置 `profiles.example.json`
+
+## agents/*.md 查找顺序
+
+1. 环境变量 `HC_PI_AGENTS_DIR/<name>.md`
+2. `<cwd>/.pi/agents/<name>.md`
+3. `~/.pi/agent/agents/<name>.md`
+
+脚本自动剥离开头 YAML frontmatter，只把正文写入临时文件后通过 `--append-system-prompt` 注入。
 
 ## result.json
 
 ```json
 [
-  { "name": "rev-auth", "preset": "reviewer", "ok": true, "stage": "done",
+  { "name": "rev-auth", "profile": "reviewer", "ok": true, "stage": "done",
     "report": "C:\\reports\\main.reviewer-rev-auth.md" },
-  { "name": "impl-parser", "preset": "worker", "ok": false, "stage": "no-report",
+  { "name": "impl-parser", "profile": "worker", "ok": false, "stage": "no-report",
     "report": "C:\\reports\\main.worker-impl-parser.md", "detail": "屏幕最后 40 行" }
 ]
 ```
@@ -57,7 +73,7 @@
 
 `ok` 只在 `stage: "done"` 时为 true，不代表质量合格。
 
-## 并发
+## 并发与保活
 
 `--max` 默认 4。每个 worker 一个真实终端；太多会挤爆 pane。名字带批次前缀（`w1-`、`w2-`）便于 `hc ls` 过滤。
 
@@ -67,4 +83,4 @@ worker 默认 `--outlive-parent`：父 pi 退出后仍在跑，结果照旧写�
 
 - 终端名：`<父>.<角色>-<slug>`，只允许 `a-z 0-9 - _ .`，长度 32。
 - pi 会话名：`[父] 角色: slug`。
-- 标签：`role`、`parent`、`preset`。
+- 标签：`role`、`parent`、`profile`。

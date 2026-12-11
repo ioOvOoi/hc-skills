@@ -1,0 +1,87 @@
+{
+  "default": {
+    "model": "magpie/group/router",
+    "thinking": "medium",
+    "extensions": "inherit",
+    "addExtensions": []
+  },
+  "profiles": {
+    "reviewer": {
+      "description": "只读评审：读 agents/reviewer.md，只给读取与写报告工具。",
+      "agent": "reviewer",
+      "model": "magpie/group/review",
+      "thinking": "high",
+      "extensions": "inherit",
+      "addExtensions": [],
+      "mcp": false,
+      "tools": ["read", "grep", "find", "ls", "write", "powershell"]
+    },
+    "scout": {
+      "description": "侦察：读 agents/scout.md，快速定位文件与调用点。",
+      "agent": "scout",
+      "model": "magpie/group/scouting",
+      "thinking": "low",
+      "extensions": "inherit",
+      "addExtensions": [],
+      "mcp": false,
+      "tools": ["read", "grep", "find", "ls", "write", "powershell"]
+    },
+    "reader": {
+      "description": "长文档摘要：读 agents/reader.md，精读文件并提炼结论。",
+      "agent": "reader",
+      "model": "magpie/group/flash",
+      "thinking": "low",
+      "extensions": "inherit",
+      "addExtensions": [],
+      "mcp": false,
+      "tools": ["read", "grep", "find", "ls", "write"]
+    },
+    "researcher": {
+      "description": "外部调研：读 agents/researcher.md，查文档与网页来源。",
+      "agent": "researcher",
+      "model": "magpie/group/scouting",
+      "thinking": "high",
+      "extensions": "inherit",
+      "addExtensions": [],
+      "tools": ["read", "grep", "find", "ls", "write", "powershell"]
+    },
+    "worker": {
+      "description": "实现：读 agents/worker.md，可读写文件与运行命令。",
+      "agent": "worker",
+      "model": "magpie/group/backend",
+      "thinking": "high",
+      "extensions": "inherit",
+      "addExtensions": []
+    },
+    "planner": {
+      "description": "规划：读 agents/planner.md，只读给方案与取舍。",
+      "agent": "planner",
+      "model": "magpie/group/planning",
+      "thinking": "high",
+      "extensions": "inherit",
+      "addExtensions": [],
+      "mcp": false,
+      "tools": ["read", "grep", "find", "ls", "write", "powershell"]
+    },
+    "debugger": {
+      "description": "排障：读 agents/debugger.md，定位疑难故障与回归。",
+      "agent": "debugger",
+      "model": "magpie/group/hard",
+      "thinking": "high",
+      "extensions": "inherit",
+      "addExtensions": [],
+      "tools": ["read", "grep", "find", "ls", "write", "edit", "powershell"]
+    },
+    "minimal": {
+      "description": "最小依赖：无插件、无技能、无 MCP、无角色文件，真模型直连探测。",
+      "model": "deepseek/deepseek-flash",
+      "thinking": "off",
+      "extensions": "none",
+      "addExtensions": [],
+      "skills": "none",
+      "mcp": false,
+      "contextFiles": false,
+      "tools": ["read", "grep", "find", "ls", "write"]
+    }
+  }
+}

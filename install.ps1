@@ -54,6 +54,13 @@ foreach ($name in $targets) {
     Write-Host "已安装: $dst"
 }
 
+$profilesDst = Join-Path $agentDir "hc-pi-profiles.json"
+$profilesTpl = Join-Path $skillsSrcRoot "hc-pi\profiles.example.json"
+if (($targets -contains "hc-pi") -and (Test-Path $profilesTpl) -and (-not (Test-Path $profilesDst))) {
+    Copy-Item $profilesTpl $profilesDst
+    Write-Host "已初始化对照 map: $profilesDst"
+}
+
 # 全局提示：只留 5 行路由指针，完整说明按需由各 skill 加载。
 $append = Join-Path $agentDir "APPEND_SYSTEM.md"
 $block = @"
@@ -62,7 +69,7 @@ $block = @"
 
 在 hc 终端内（``HC_TERMINAL_ID`` 有值）按职责加载对应 skill：
 - 后台服务/构建/测试、控制已有终端、跨机 exec/file → ``hc`` skill。
-- 派给另一个 pi → ``hc-pi`` skill。预设：``reviewer`` / ``scout`` / ``worker`` / ``planner`` / ``minimal``。子终端名形如 ``<父>.<角色>-<slug>``，会话名 ``[父] 角色: slug``，侧栏可分辨主从。
+- 派给另一个 pi → ``hc-pi`` skill。提示词读 ``~/.pi/agent/agents/*.md``，模型与插件/工具开关查 ``~/.pi/agent/hc-pi-profiles.json``（``reviewer`` / ``scout`` / ``reader`` / ``researcher`` / ``worker`` / ``planner`` / ``debugger`` / ``minimal``）。子终端名形如 ``<父>.<角色>-<slug>``，会话名 ``[父] 角色: slug``，侧栏可分辨主从。
 - 驱动外部 AI CLI（``agy`` / ``codex`` / ``gemini`` / ``cursor-agent``）→ ``hc-cli`` skill，默认只读。
 
 默认倾向派发：要读改两个以上文件、需要独立评审、可并行、或预计超过几分钟的任务，直接派给 ``hc-pi``，不要全部自己扛。1-2 次 ``grep``/``read`` 即可答复的简单查询、单文件小改、必须连续对话的事自己做。派发时写清边界与完成条件，收工后自己复核报告。

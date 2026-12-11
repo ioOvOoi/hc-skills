@@ -1,0 +1,10 @@
+{
+  "description": "最小依赖：无插件、无技能、无 MCP，真模型直连，适合快速探测与一次性问答。",
+  "model": "deepseek/deepseek-flash",
+  "thinking": "off",
+  "extensions": "none",
+  "skills": "none",
+  "mcp": false,
+  "contextFiles": false,
+  "tools": ["read", "grep", "find", "ls", "write"]
+}

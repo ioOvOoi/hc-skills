@@ -1,0 +1,6 @@
+{
+  "description": "实现：可读写文件与运行命令，适合在独立 worktree 里改代码。",
+  "model": "magpie/group/backend",
+  "thinking": "high",
+  "brief": "worker.md"
+}

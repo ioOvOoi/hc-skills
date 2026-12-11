@@ -27,7 +27,7 @@ pwsh -File .\install.ps1 -Only hc-pi
 ```
 
 - 备份统一写入 `%USERPROFILE%\.pi\agent\skill-backups\`，不留在 `skills/` 目录内，避免被 pi 递归扫描造成同名冲突。
-- 全局 `APPEND_SYSTEM.md` 只写入 5 行路由指针，安装前自动备份。
+- 全局 `APPEND_SYSTEM.md` 写入路由指针与默认派发策略（超过两个文件/需独立评审/可并行/长任务优先派给 `hc-pi`），安装前自动备份。
 - 前提：`hc`、`node` 在 PATH，pi 运行在 hc 终端里（`$env:HC_TERMINAL_ID` 有值）。重开 pi 会话生效。
 
 ## 用法速览
@@ -45,11 +45,16 @@ hc kill dev-web
 
 ```powershell
 $P = "$env:USERPROFILE\.pi\agent\skills\hc-pi\scripts\hc-pi.mjs"
-node $P spawn review-auth --cwd A:\repo
-node $P ask review-auth --file A:\brief.md --out A:\reports
+node $P presets
+node $P spawn auth --preset reviewer --cwd A:\repo
+node $P ask main.reviewer-auth --file A:\brief.md --out A:\reports
 node $P fanout A:\jobs.json --max 4 --out A:\reports
-node $P stop review-auth
+node $P stop main.reviewer-auth --rm
 ```
+
+- **Preset 角色预设**：内置 `reviewer` / `scout` / `worker` / `planner` / `minimal`（见 `skills/hc-pi/presets/*.json`），配合 `briefs/*.md` 通过 pi 官方 `--append-system-prompt` 注入角色规范。
+- **父子命名**：终端名 `<父>.<角色>-<slug>`，pi 会话名 `[父] 角色: slug`（通过 `--name` 写入），并打 `role` / `parent` / `preset` 标签，Herdr 侧栏一眼分辨主从。
+- **按 worker 控制插件与工具**：支持 `--ext none|a,b`（对应 `-ne` / `-e`）、`--no-skills` / `--skill`、`--no-mcp`、`--no-context-files`、`--tools` / `--exclude-tools`、`--approve`，全部贴合 pi 官方 CLI 参数。
 
 ### 3. 驱动外部 CLI（`hc-cli`）
 
@@ -75,6 +80,8 @@ skills/
 │   └── references/hc-commands.md
 ├── hc-pi/
 │   ├── SKILL.md
+│   ├── presets/*.json
+│   ├── briefs/*.md
 │   ├── scripts/hc-pi.mjs
 │   └── references/flow.md
 └── hc-cli/

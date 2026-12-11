@@ -1,0 +1,8 @@
+{
+  "description": "规划：只读，给方案与取舍，不落代码。",
+  "model": "magpie/group/planning",
+  "thinking": "high",
+  "brief": "planner.md",
+  "tools": ["read", "grep", "find", "ls", "write", "powershell"],
+  "mcp": false
+}

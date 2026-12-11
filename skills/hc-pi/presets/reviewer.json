@@ -1,0 +1,8 @@
+{
+  "description": "只读评审：只给读取与搜索工具，不给写文件与派发能力。",
+  "model": "magpie/group/review",
+  "thinking": "high",
+  "brief": "reviewer.md",
+  "tools": ["read", "grep", "find", "ls", "write", "powershell"],
+  "mcp": false
+}

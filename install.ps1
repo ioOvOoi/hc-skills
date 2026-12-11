@@ -58,30 +58,37 @@ foreach ($name in $targets) {
 $append = Join-Path $agentDir "APPEND_SYSTEM.md"
 $block = @"
 <!-- hc-skills:begin -->
-## 持久化终端与跨 CLI 调度（hc-skills）
+## 持久化终端与派发（hc-skills）
 
 在 hc 终端内（``HC_TERMINAL_ID`` 有值）按职责加载对应 skill：
-- 后台跑服务/构建/测试、控制已有终端、跨机 exec/file → 加载 ``hc`` skill。
-- 并行、隔离目录或长任务派给另一个 pi 会话（替代 subagent 插件）→ 加载 ``hc-pi`` skill。
-- 驱动外部 AI CLI（``agy`` / ``codex`` / ``gemini`` / ``cursor-agent``）→ 加载 ``hc-cli`` skill。
+- 后台服务/构建/测试、控制已有终端、跨机 exec/file → ``hc`` skill。
+- 派给另一个 pi → ``hc-pi`` skill。预设：``reviewer`` / ``scout`` / ``worker`` / ``planner`` / ``minimal``。子终端名形如 ``<父>.<角色>-<slug>``，会话名 ``[父] 角色: slug``，侧栏可分辨主从。
+- 驱动外部 AI CLI（``agy`` / ``codex`` / ``gemini`` / ``cursor-agent``）→ ``hc-cli`` skill，默认只读。
+
+默认倾向派发：要读改两个以上文件、需要独立评审、可并行、或预计超过几分钟的任务，直接派给 ``hc-pi``，不要全部自己扛。1-2 次 ``grep``/``read`` 即可答复的简单查询、单文件小改、必须连续对话的事自己做。派发时写清边界与完成条件，收工后自己复核报告。
 <!-- hc-skills:end -->
 "@
 
+$utf8NoBom = [Text.UTF8Encoding]::new($false)
 if (Test-Path $append) {
-    $bak = "$append.bak-$ts"
-    Copy-Item $append $bak
-    $text = [IO.File]::ReadAllText($append)
-    if ($text -match "(?s)<!-- hc-skills:begin -->.*?<!-- hc-skills:end -->") {
-        $text = [regex]::Replace($text, "(?s)<!-- hc-skills:begin -->.*?<!-- hc-skills:end -->", $block)
-    } elseif ($text -match "(?s)<!-- hc-pi:begin -->.*?<!-- hc-pi:end -->") {
-        $text = [regex]::Replace($text, "(?s)<!-- hc-pi:begin -->.*?<!-- hc-pi:end -->", $block)
+    $orig = [IO.File]::ReadAllText($append, $utf8NoBom)
+    if ($orig -match "(?s)<!-- hc-skills:begin -->.*?<!-- hc-skills:end -->") {
+        $text = [regex]::Replace($orig, "(?s)<!-- hc-skills:begin -->.*?<!-- hc-skills:end -->", { param($m) $block })
+    } elseif ($orig -match "(?s)<!-- hc-pi:begin -->.*?<!-- hc-pi:end -->") {
+        $text = [regex]::Replace($orig, "(?s)<!-- hc-pi:begin -->.*?<!-- hc-pi:end -->", { param($m) $block })
     } else {
-        $text = $text.TrimEnd() + "`r`n`r`n" + $block + "`r`n"
+        $text = $orig.TrimEnd() + "`r`n`r`n" + $block + "`r`n"
     }
-    [IO.File]::WriteAllText($append, $text, (New-Object Text.UTF8Encoding($false)))
-    Write-Host "已更新: $append（备份: $bak）"
+    if ($text -ne $orig) {
+        $bak = "$append.bak-$ts"
+        Copy-Item $append $bak
+        [IO.File]::WriteAllText($append, $text, $utf8NoBom)
+        Write-Host "已更新: $append（备份: $bak）"
+    } else {
+        Write-Host "无变更，跳过: $append"
+    }
 } else {
-    [IO.File]::WriteAllText($append, $block + "`r`n", (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($append, $block + "`r`n", $utf8NoBom)
     Write-Host "已创建: $append"
 }
 

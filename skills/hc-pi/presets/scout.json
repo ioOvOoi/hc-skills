@@ -1,0 +1,8 @@
+{
+  "description": "侦察：快速定位文件与调用点，输出证据索引，不做改写。",
+  "model": "magpie/group/scouting",
+  "thinking": "low",
+  "brief": "scout.md",
+  "tools": ["read", "grep", "find", "ls", "write", "powershell"],
+  "mcp": false
+}

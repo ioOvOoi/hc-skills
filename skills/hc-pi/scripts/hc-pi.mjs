@@ -32,7 +32,7 @@ async function hcJson(args) {
 function parse(argv) {
   const pos = [];
   const opt = {};
-  const flags = new Set(["keep", "rm", "no-mcp", "no-skills", "no-context-files", "approve", "no-approve"]);
+  const flags = new Set(["keep", "rm", "no-mcp", "no-skills", "no-context-files", "approve", "no-approve", "die-with-parent"]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith("--")) {
@@ -190,6 +190,9 @@ async function spawn(name, opt, preset = loadPreset(opt.preset)) {
   const n = await buildNames({ ...opt, slug: opt.slug || name });
   const piArgs = buildPiArgs(n, preset, opt);
   const hcArgs = ["run", "--bg", "--name", n.term];
+  // hc 默认让子终端随父终端程序结束一起死；长任务要能活过主会话重启。
+  // 注意：hc 的 --keep 是「恢复丢失终端」，不是「活过父进程」，别混用。
+  if (!opt["die-with-parent"]) hcArgs.push("--outlive-parent");
   if (opt.cwd) hcArgs.push("--cwd", resolve(opt.cwd));
   hcArgs.push("--", "pi", ...piArgs);
 

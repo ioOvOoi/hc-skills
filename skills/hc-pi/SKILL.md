@@ -103,6 +103,8 @@ node $S spawn rev3 --preset reviewer --tools "read,grep,find,ls,write,powershell
 - **名字唯一。** 同名会复用旧终端；先 `hc ls --all` 看。
 - **长 brief 用 `--file`。** Windows 命令行约 32K 上限。
 - **`hc run` 会解析 `.cmd` shim，`hc exec` 不会。** 启动 pi 只能走 `run`。
+- **worker 默认活过父会话**：`spawn` 传 `--outlive-parent`，pi 重启不会杀掉在跑的活。要跟父同死加 `--die-with-parent`。
+- **别把 `hc run --keep` 当保活**：它是「用 OSC 7577 恢复丢失终端」，不是「活过父进程」。
 - **阻塞先读屏**：`hc read <name>`，必要时 `hc send` 代答，再不行 `hc kill`。
 
 ## 文件

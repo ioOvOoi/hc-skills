@@ -5,6 +5,8 @@ description: 主会话处理非简单任务时，先决定是否拆分、选用�
 
 # 多 Agent 编排
 
+管理 pi 子会话时，主动判断是否有命令能解决当前问题。接手、任务切换、上下文紧张、资源变化、异常和收尾时，若已安装 hc-pi，按需读该 Skill 目录中的 `references/commands.md`。先在原会话处理并核对结果。仅安装入口时，缺少执行 Skill 就按当前能力操作。
+
 收到明确的子任务或有 caller_ping 时，只执行分配范围，按约定交报告，禁止递归派发。其余情况由主会话负责决策与验收。
 
 软件工程任务默认先读 [Matt 工作流](references/matt-workflow.md)，从已有需求、规格、任务票或差异进入。多票计划与执行先读[票据调度](references/ticket-execution.md)和[工作树](references/worktree-lifecycle.md)。每票独立工作树，串行合并，集成验证通过才释放下游。交付前按[审核规则](references/review-gates.md)并行检查规范和需求。其他任务使用下面的通用流程。

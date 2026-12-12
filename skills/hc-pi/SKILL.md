@@ -5,6 +5,8 @@ description: "在 herdr-core（hc）终端里启动、派活、等待、收结�
 
 # hc-pi
 
+主会话主动管理已派发的 pi。遇到身份不清、阶段变化、上下文压力、资源更新或异常，先读[命令选择与验收](references/commands.md)，按当前会话菜单选择内置命令、扩展命令、模板或 Skill。不要等用户指定命令。
+
 用 `hc` 把任务交给另一个 pi 会话。每个 worker 是 Herdr app 里一个可见终端，人能随时接管。
 
 ## 三层分离设计

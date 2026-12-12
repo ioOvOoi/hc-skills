@@ -14,6 +14,10 @@
 
 任何安装组合都包含 hc-orchestrate。单独安装入口时只提供编排指引，不会安装执行脚本。安装 hc-pi 或 hc-pi-setup 会同时安装两者和 hc。首次使用请先运行 `/skill:hc-pi-setup` 检查本机模型和角色。
 
+## 主动管理 pi 会话
+
+[命令选择与验收](skills/hc-pi/references/commands.md) 按任务状态引导主会话管理原有 pi 子会话。支持按需发现命令、检查消耗、调整推理、压缩上下文和重载资源。由主会话判断执行时机，不启动后台监控。
+
 ## 软件工程工作流
 
 [hc-orchestrate](skills/hc-orchestrate/references/matt-workflow.md) 默认按 Matt 的工程方法选择阶段。已有规格或任务票时直接从当前阶段开始。非工程任务沿用通用编排。

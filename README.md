@@ -14,6 +14,14 @@
 
 任何安装组合都包含 hc-orchestrate。单独安装入口时只提供编排指引，不会安装执行脚本。安装 hc-pi 或 hc-pi-setup 会同时安装两者和 hc。首次使用请先运行 `/skill:hc-pi-setup` 检查本机模型和角色。
 
+## 软件工程工作流
+
+[hc-orchestrate](skills/hc-orchestrate/references/matt-workflow.md) 默认按 Matt 的工程方法选择阶段。已有规格或任务票时直接从当前阶段开始。非工程任务沿用通用编排。
+
+支持 pi Git 安装的 `git:github.com/mattpocock/skills`。用 `pi list` 核对来源。带 `disable-model-invocation: true` 的原版命令仍由用户显式启动，例如 `/skill:implement-spec`。未显式启动时采用本地编排规则，不修改上游。
+
+工作树由主会话按授权创建和回收。派发器不会自动执行 Git 操作。开发票须通过集成验证才释放下游，报告依赖只用于证据交接。
+
 ## 安装
 
 ```powershell

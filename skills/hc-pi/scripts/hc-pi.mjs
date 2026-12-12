@@ -227,6 +227,7 @@ async function buildNames(opt, profile) {
 
 function buildPiArgs(n, profile, opt, promptInfo) {
   const args = ["--name", n.label];
+  const resources = [];
 
   const model = opt.model || profile.model;
   if (model) args.push("--model", model);
@@ -245,15 +246,15 @@ function buildPiArgs(n, profile, opt, promptInfo) {
 
   if (ext === "none") {
     args.push("--no-extensions");
-    for (const e of addExt) args.push("-e", e);
+    for (const e of addExt) { args.push("-e", e); resources.push(e); }
   } else if (ext && ext !== "inherit") {
     const items = unique([...splitList(ext).map(expandPath), ...addExt]);
     if (items.length) {
       args.push("--no-extensions");
-      for (const e of items) args.push("-e", e);
+      for (const e of items) { args.push("-e", e); resources.push(e); }
     }
   } else {
-    for (const e of addExt) args.push("-e", e);
+    for (const e of addExt) { args.push("-e", e); resources.push(e); }
   }
 
   // 技能：支持 inherit / none / 白名单，以及 addSkills 仅追加
@@ -265,15 +266,15 @@ function buildPiArgs(n, profile, opt, promptInfo) {
 
   if (skills === "none" || opt["no-skills"]) {
     args.push("--no-skills");
-    for (const s of addSkills) args.push("--skill", s);
+    for (const s of addSkills) { args.push("--skill", s); resources.push(s); }
   } else if (skills && skills !== "inherit") {
     const items = unique([...splitList(skills).map(expandPath), ...addSkills]);
     if (items.length) {
       args.push("--no-skills");
-      for (const s of items) args.push("--skill", s);
+      for (const s of items) { args.push("--skill", s); resources.push(s); }
     }
   } else {
-    for (const s of addSkills) args.push("--skill", s);
+    for (const s of addSkills) { args.push("--skill", s); resources.push(s); }
   }
 
   if (profile.mcp === false || opt["no-mcp"]) args.push("--no-mcp");
@@ -291,7 +292,7 @@ function buildPiArgs(n, profile, opt, promptInfo) {
   if (promptInfo?.promptFile) args.push("--append-system-prompt", promptInfo.promptFile);
 
   if (Array.isArray(profile.extraArgs)) args.push(...profile.extraArgs);
-  return args;
+  return { args, resources };
 }
 
 // ---------- 生命周期 ----------
@@ -308,7 +309,17 @@ async function spawn(name, opt, profileOverride) {
   const promptInfo = agentName ? prepareAgentPrompt(agentName, opt.cwd) : null;
 
   const n = await buildNames({ ...opt, slug: opt.slug || name }, profile);
-  const piArgs = buildPiArgs(n, profile, opt, promptInfo);
+  const { args: piArgs, resources } = buildPiArgs(n, profile, opt, promptInfo);
+
+  // 先校验 -e / --skill 路径，避免 pi 启动后因缺文件直接退出。
+  const base = opt.cwd ? resolve(opt.cwd) : process.cwd();
+  const missing = resources.filter((p) => {
+    if (p.startsWith("builtin:")) return false;
+    return !existsSync(resolve(base, p));
+  });
+  if (missing.length) {
+    return { ok: false, stage: "bad-path", missing, detail: `扩展或技能路径不存在: ${missing.join(", ")}` };
+  }
   const hcArgs = ["run", "--bg", "--name", n.term];
   // hc 默认让子终端随父终端程序结束一起死；长任务要能活过主会话重启。
   // 注意：hc 的 --keep 是「恢复丢失终端」，不是「活过父进程」，别混用。
@@ -333,7 +344,16 @@ async function spawn(name, opt, profileOverride) {
     if (w.code !== 0 && !w.data) return { ok: false, stage: "ready", name: n.term, detail: (w.stderr || w.stdout).trim() };
     const st = w.data?.status;
     if (st === "blocked" || st === "error") return { ok: false, stage: "ready", status: st, name: n.term, detail: await tail(n.term) };
-    if (w.data?.ended || st === "idle" || st === "done") break;
+    if (w.data?.ended) {
+      const code = w.data?.exit_code;
+      if (typeof code === "number" && code !== 0) {
+        const detail = await tail(n.term);
+        await hc(["rm", n.term]);
+        return { ok: false, stage: "run-exit", exitCode: code, name: n.term, detail };
+      }
+      break;
+    }
+    if (st === "idle" || st === "done") break;
     left -= 10;
     if (left <= 0) return { ok: false, stage: "ready-timeout", status: st, name: n.term, detail: await tail(n.term) };
   }
@@ -365,7 +385,14 @@ async function ask(name, brief, opt) {
     const st = w.data?.status;
     if (st === "blocked") return { ok: false, stage: "blocked", detail: await tail(name), report };
     if (st === "error") return { ok: false, stage: "error", detail: await tail(name), report };
-    if (w.data?.ended || st === "idle" || st === "done") break;
+    if (w.data?.ended) {
+      const code = w.data?.exit_code;
+      if (typeof code === "number" && code !== 0) {
+        return { ok: false, stage: "run-exit", exitCode: code, detail: await tail(name), report };
+      }
+      break;
+    }
+    if (st === "idle" || st === "done") break;
     left -= 600;
     if (left <= 0) return { ok: false, stage: "timeout", detail: await tail(name), report };
   }

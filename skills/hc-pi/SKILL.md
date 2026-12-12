@@ -102,3 +102,4 @@ node $S spawn rev3 --profile reviewer --tools "read,grep,find,ls,write,powershel
 - **worker 默认活过父会话**：`spawn` 传 `--outlive-parent`，pi 重启不会杀掉在跑的活。要跟父同死加 `--die-with-parent`。
 - **别把 `hc run --keep` 当保活**：它是「用 OSC 7577 恢复丢失终端」，不是「活过父进程」。
 - **阻塞先读屏**：`hc read <name>`，必要时 `hc send` 代答，再不行 `hc kill`。
+- **`-e` / `--skill` 路径先校验**：`spawn` 发现路径不存在时直接返回 `bad-path`，不会启动一个立刻退出的 pi。

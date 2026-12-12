@@ -68,10 +68,14 @@
 | `no-report` | 回合结束但没写文件 | 读 `detail`，可 `hc send` 追问 |
 | `blocked` | worker 等人（确认、登录） | 人接管 pane，或 `hc send`/`hc keys` 代答 |
 | `error` | worker 报错 | 读 `detail`，必要时换 brief 重派 |
+| `run-exit` | pi 启动或执行中非零退出 | 读 `detail` 前几行，常见原因是 `-e` 扩展加载失败 |
+| `bad-path` | `--ext` / `--skill` 路径不存在 | 本进程在启动前拦下，按 `missing` 修正路径 |
 | `timeout` | 超过 `--timeout` 秒 | `hc read` 看进度，决定续等或 kill |
 | `ready-timeout` | pi 启动没就绪 | `hc read` 看是否卡在信任/登录提示 |
 
 `ok` 只在 `stage: "done"` 时为 true，不代表质量合格。
+
+`spawn` 在启动前校验所有 `-e` / `--skill` 路径；缺文件直接返回 `bad-path`，不会留下一个启动后立刻退出的终端。
 
 ## 并发与保活
 

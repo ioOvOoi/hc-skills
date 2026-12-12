@@ -10,12 +10,12 @@ description: 选择管家与执行模型、限制费用、判断升级和降级�
 | 角色 | Magpie 组 |
 |---|---|
 | 未单独配置的角色 | main |
-| steward、reader、minimal | flash |
+| steward、reader、minimal | scouting |
 | scout、researcher | scouting、research |
 | worker、planner | backend、planning |
 | reviewer、debugger | review、hard |
 
-组内故障切换由 Magpie 处理。管家在后续轮次可从 flash 升级至 backend。两个组可能共用提供方，不能据此认定额度独立。使用 `pi -ne --list-models group/` 核对无扩展角色的组与全部升级目标。用 `magpie group <组名>` 核对成员顺序和固定推理级别。未取得真实成员计费时保留未知费用，不给混合组套单一价格。
+组内故障切换由 Magpie 处理。管家在后续轮次可从 scouting 升级至 backend。两个组可能共用提供方，不能据此认定额度独立。使用 `pi -ne --list-models group/` 核对无扩展角色的组与全部升级目标。用 `magpie group <组名>` 核对成员顺序和固定推理级别。未取得真实成员计费时保留未知费用，不给混合组套单一价格。
 
 1. 文件检查、计时、依赖、状态和费用交给脚本。管家整理证据。主会话判断高风险取舍和最终结果。
 2. 边界清晰的改动交给低成本 worker。在独立工作树一次交付目标、可改路径、测试命令和报告要求。让同一 worker 写代码、运行测试、修复并提交原始结果。两次修复失败就交回主会话。不要把写权限默认放入管家的调查白名单。

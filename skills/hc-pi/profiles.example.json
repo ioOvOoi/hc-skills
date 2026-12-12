@@ -9,7 +9,7 @@
     "steward": {
       "agent": "steward",
       "description": "按任务保留上下文，汇总证据并提出有限派发请求。",
-      "model": "magpie/group/flash",
+      "model": "magpie/group/scouting",
       "thinking": "low",
       "extensions": "none",
       "skills": "none",
@@ -59,7 +59,7 @@
     "reader": {
       "description": "长文档摘要：读 agents/reader.md，精读文件并提炼结论。",
       "agent": "reader",
-      "model": "magpie/group/flash",
+      "model": "magpie/group/scouting",
       "thinking": "low",
       "extensions": "inherit",
       "addExtensions": [],
@@ -104,7 +104,7 @@
     },
     "minimal": {
       "description": "无扩展、技能和 MCP，经 Magpie 快速组探测。",
-      "model": "magpie/group/flash",
+      "model": "magpie/group/scouting",
       "thinking": "low",
       "extensions": "none",
       "addExtensions": [],

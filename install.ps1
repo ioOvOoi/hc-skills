@@ -1,6 +1,6 @@
 # 把 hc-skills 仓库下的 skill 装到本机 pi，并更新全局提示指针。
 # 用法：
-#   pwsh -File .\install.ps1                  # 安装全部（hc / hc-pi / hc-cli）
+#   pwsh -File .\install.ps1                  # 安装全部（hc / hc-pi / hc-pi-setup / hc-cli）
 #   pwsh -File .\install.ps1 -Only hc-pi      # 只装指定 skill（hc-pi/hc-cli 会自动补装 hc 底座）
 param(
     [string[]]$Only
@@ -18,6 +18,8 @@ if ($Only -and $Only.Count -gt 0) {
         if ($available -notcontains $n) { throw "未知 skill: $n（可选: $($available -join ', ')）" }
         if (-not $targets.Contains($n)) { $targets.Add($n) }
     }
+    if ($targets.Contains("hc-pi-setup") -and !$targets.Contains("hc-pi")) { $targets.Add("hc-pi") }
+    if ($targets.Contains("hc-pi") -and !$targets.Contains("hc-pi-setup")) { $targets.Add("hc-pi-setup") }
     if (($targets.Contains("hc-pi") -or $targets.Contains("hc-cli")) -and (-not $targets.Contains("hc")) -and ($available -contains "hc")) {
         $targets.Insert(0, "hc")
         Write-Host "已自动补装底座 skill: hc"
@@ -26,7 +28,7 @@ if ($Only -and $Only.Count -gt 0) {
     $targets = $available
 }
 
-$agentDir = Join-Path $env:USERPROFILE ".pi\agent"
+$agentDir = if ($env:PI_CODING_AGENT_DIR) { $env:PI_CODING_AGENT_DIR } else { Join-Path $env:USERPROFILE ".pi\agent" }
 $skillsDir = Join-Path $agentDir "skills"
 $backupRoot = Join-Path $agentDir "skill-backups"
 New-Item -ItemType Directory -Force $skillsDir | Out-Null
@@ -69,10 +71,11 @@ $block = @"
 
 在 hc 终端内（``HC_TERMINAL_ID`` 有值）按职责加载对应 skill：
 - 后台服务/构建/测试、控制已有终端、跨机 exec/file → ``hc`` skill。
+- 首次配置、换模型或设置角色专属插件 → ``hc-pi-setup``。
 - 派给另一个 pi → ``hc-pi`` skill。提示词读 ``~/.pi/agent/agents/*.md``，模型与插件/工具开关查 ``~/.pi/agent/hc-pi-profiles.json``（``reviewer`` / ``scout`` / ``reader`` / ``researcher`` / ``worker`` / ``planner`` / ``debugger`` / ``minimal``）。子终端名形如 ``<父>.<角色>-<slug>``，会话名 ``[父] 角色: slug``，侧栏可分辨主从。
 - 驱动外部 AI CLI（``agy`` / ``codex`` / ``gemini`` / ``cursor-agent``）→ ``hc-cli`` skill，默认只读。
 
-默认倾向派发：要读改两个以上文件、需要独立评审、可并行、或预计超过几分钟的任务，直接派给 ``hc-pi``，不要全部自己扛。1-2 次 ``grep``/``read`` 即可答复的简单查询、单文件小改、必须连续对话的事自己做。派发时写清边界与完成条件，收工后自己复核报告。
+主会话默认把独立调查、可并行实现和交叉评审派给 ``hc-pi``。先拆成 2–4 个互不重叠的任务，自己同步推进整合与验证。有前置条件用 ``dependsOn``，同一文件只给一个写入者。简单问答、小改或紧密串行任务直接处理。子会话只执行收到的任务，不再派发。主会话读报告后核对原始证据，不能仅凭 done 宣称通过。
 <!-- hc-skills:end -->
 "@
 

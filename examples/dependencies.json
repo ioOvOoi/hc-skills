@@ -1,0 +1,21 @@
+[
+  {
+    "name": "scope",
+    "profile": "scout",
+    "brief": "只读 README.md，列出用户能运行的入口及行号。"
+  },
+  {
+    "name": "checks",
+    "profile": "reader",
+    "brief": "只读 install.ps1，列出安装前提和备份规则及行号。"
+  },
+  {
+    "name": "audit",
+    "profile": "reviewer",
+    "dependsOn": [
+      "scope",
+      "checks"
+    ],
+    "brief": "对照两份上游报告和原文件，列出文档与安装行为的差异，提供行号。只写报告。"
+  }
+]

@@ -1,16 +1,17 @@
 # hc-skills
 
-给 pi 用的 `hc`（herdr-core）三件套 skill：按职责拆分为通用终端底座、pi 派活、外部 AI CLI 调度。所有终端在 Herdr app 里可见、可接管，零第三方依赖，Windows 11 实测可用。
+给 pi 用的 `hc`（herdr-core）技能集，覆盖通用终端、pi 派发、角色配置和外部 AI CLI 调度。所有终端在 Herdr app 里可见、可接管，零第三方依赖，Windows 11 实测可用。
 
-## 三个 Skill
+## 四个 Skill
 
 | Skill | 职责 | 什么时候用 | 脚本 |
 |---|---|---|---|
 | `hc` | 通用持久化终端底座 | 后台跑服务/构建/测试、控制已有终端、跨机 `exec`/`file` | 原生 `hc` 命令 |
+| `hc-pi-setup` | 配置角色和插件 | 初始化、迁移和诊断 | `SKILL.md` |
 | `hc-pi` | pi 派给另一个 pi | 并行、隔离目录、长任务、替代 subagent 插件 | `scripts/hc-pi.mjs` |
 | `hc-cli` | pi 驱动外部 AI CLI | 调用 `agy`、`codex`、`gemini`、`cursor-agent` | `scripts/hc-cli.mjs` |
 
-三个 skill 的触发词互斥，各自目录独立自包含，不会互相 import 导致单装报错。
+安装 hc-pi 或 hc-pi-setup 会同时安装两者和 hc。首次使用请先运行 `/skill:hc-pi-setup` 检查本机模型和角色。
 
 ## 安装
 
@@ -27,7 +28,7 @@ pwsh -File .\install.ps1 -Only hc-pi
 ```
 
 - 备份统一写入 `%USERPROFILE%\.pi\agent\skill-backups\`，不留在 `skills/` 目录内，避免被 pi 递归扫描造成同名冲突。
-- 全局 `APPEND_SYSTEM.md` 写入路由指针与默认派发策略（超过两个文件/需独立评审/可并行/长任务优先派给 `hc-pi`），安装前自动备份。
+- 全局 `APPEND_SYSTEM.md` 写入路由指针与默认派发策略（独立调查、并行实现和评审优先派给 `hc-pi`），安装前自动备份。
 - 前提：`hc`、`node` 在 PATH，pi 运行在 hc 终端里（`$env:HC_TERMINAL_ID` 有值）。重开 pi 会话生效。
 
 ## 用法速览
@@ -71,6 +72,10 @@ node $C run cursor-agent plan-ui --cwd A:\repo "列出重构方案。" --out A:\
 - `run` 走一次性非交互模式，以进程退出码判断完成，不依赖外部 CLI 上报 OSC 7501。
 - 超过 1500 字符或含换行的 prompt 自动写入 UTF-8 文件，绕开 Windows 32K 命令行限制与 `.cmd`/`.ps1` 引号转义问题。
 
+## 并行调查后复核
+
+在仓库根目录执行 `node .\skills\hc-pi\scripts\hc-pi.mjs fanout .\examples\dependencies.json --cwd $PWD.Path --max 2 --out (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))`。scope 与 checks 分别读说明和安装脚本。audit 依赖两份报告，负责找出不一致。主会话核对报告中的行号。详见[设计依据](docs/multi-agent.md)。
+
 ## 目录结构
 
 ```
@@ -78,10 +83,12 @@ skills/
 ├── hc/
 │   ├── SKILL.md
 │   └── references/hc-commands.md
+├── hc-pi-setup/SKILL.md
 ├── hc-pi/
 │   ├── SKILL.md
 │   ├── profiles.example.json
 │   ├── scripts/hc-pi.mjs
+│   ├── scripts/schedule.mjs
 │   └── references/flow.md
 └── hc-cli/
     ├── SKILL.md

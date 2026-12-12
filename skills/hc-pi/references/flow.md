@@ -49,6 +49,10 @@
 
 脚本自动剥离开头 YAML frontmatter，只把正文写入临时文件后通过 `--append-system-prompt` 注入。
 
+## 依赖和输出
+
+每个 job 可带 `dependsOn` 字符串数组，引用本批次的 name。允许前向引用。启动前拒绝空批次、重名、终端名冲突、未知依赖、循环和无效并发数。结果按输入顺序排列，task 是原任务名，terminal 是 hc 地址。报告按轮次分配唯一路径。默认每批创建独立临时目录，读取返回的 summary 路径。显式指定 --out 时请每批使用不同目录，避免覆盖汇总文件。投递被拒或任务阻塞时保留终端供检查。超过 1500 字符的任务说明写入输出目录，按敏感资料管理。
+
 ## result.json
 
 ```json
@@ -64,7 +68,9 @@
 
 | 值 | 含义 | 下一步 |
 |---|---|---|
-| `done` | 报告文件存在 | 读文件，自己复核 |
+| `invalid-jobs` | 预检失败 | 修复任务定义后重试 |
+| `dependency` | 上游未交付 | 先检查 failed 数组中的任务 |
+| `done` | 本轮报告非空 | 读文件，自己复核 |
 | `no-report` | 回合结束但没写文件 | 读 `detail`，可 `hc send` 追问 |
 | `blocked` | worker 等人（确认、登录） | 人接管 pane，或 `hc send`/`hc keys` 代答 |
 | `error` | worker 报错 | 读 `detail`，必要时换 brief 重派 |

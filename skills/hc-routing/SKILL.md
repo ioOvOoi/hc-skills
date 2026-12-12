@@ -5,6 +5,18 @@ description: 选择管家与执行模型、限制费用、判断升级和降级�
 
 # 选择执行方式
 
+示例映射使用 Magpie 路由组。用 `hc-pi.mjs profiles` 的 `source` 核对当前生效的 `hc-pi-profiles.json`。派发器不读取旧插件的 `model-profile.json`。主会话由 pi 自己的设置选择，map 的 default 只作用于子角色。编排与验收留给主会话。派发时传 profile，避免显式 model 覆盖组映射。
+
+| 角色 | Magpie 组 |
+|---|---|
+| 未单独配置的角色 | main |
+| steward、reader、minimal | flash |
+| scout、researcher | scouting、research |
+| worker、planner | backend、planning |
+| reviewer、debugger | review、hard |
+
+组内故障切换由 Magpie 处理。管家在后续轮次可从 flash 升级至 backend。两个组可能共用提供方，不能据此认定额度独立。使用 `pi -ne --list-models group/` 核对无扩展角色的组与全部升级目标。用 `magpie group <组名>` 核对成员顺序和固定推理级别。未取得真实成员计费时保留未知费用，不给混合组套单一价格。
+
 1. 文件检查、计时、依赖、状态和费用交给脚本。管家整理证据。主会话判断高风险取舍和最终结果。
 2. 边界清晰的改动交给低成本 worker。在独立工作树一次交付目标、可改路径、测试命令和报告要求。让同一 worker 写代码、运行测试、修复并提交原始结果。两次修复失败就交回主会话。不要把写权限默认放入管家的调查白名单。
 3. 本地执行需要用户允许、服务已在线和模型工具调用通过。游戏期间禁用。带 localService 的角色默认返回 local-disabled，只有本次派发进程设置 HC_ALLOW_LOCAL=1 才检查指定端口的模型列表。local-offline 时跳过，不自动启动服务。不要用裸 --model 绕过角色。改用云模型前核对数据外发和费用授权。

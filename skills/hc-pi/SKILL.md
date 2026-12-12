@@ -27,7 +27,7 @@ $S = "$env:USERPROFILE\.pi\agent\skills\hc-pi\scripts\hc-pi.mjs"
 node $S profiles        # 查看当前生效的对照 map 路径、模型、插件模式与 agents/*.md 匹配情况
 ```
 
-默认对照表（`~/.pi/agent/hc-pi-profiles.json`）包含：`reviewer`、`scout`、`reader`、`researcher`、`worker`、`planner`、`debugger`、`minimal`。未写进 map 但 `~/.pi/agent/agents/<name>.md` 存在时，自动套用 `default` + 对应角色提示词。
+默认对照表（`~/.pi/agent/hc-pi-profiles.json`）包含：`reviewer`、`scout`、`reader`、`researcher`、`worker`、`planner`、`debugger`、`minimal`、`steward`。未写进 map 但 `~/.pi/agent/agents/<name>.md` 存在时，自动套用 `default` + 对应角色提示词。
 
 ## 一条任务
 
@@ -69,7 +69,7 @@ job 里的字段覆盖对照 map 同名字段；`profile` 也可以逐个省略�
 
 ```powershell
 # 1. 全禁插件（等价 pi --no-extensions）：只读探测
-node $S spawn mini --profile minimal --model deepseek/deepseek-flash
+node $S spawn mini --profile minimal
 
 # 2. 继承主 agent 默认插件 + 额外挂载主 agent 没有的插件（只加不减）
 node $S spawn w1 --profile worker --add-ext "~/.pi/agent/extensions/extra-helper.ts"

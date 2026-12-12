@@ -1,6 +1,6 @@
 {
   "default": {
-    "model": "magpie/group/router",
+    "model": "magpie/group/main",
     "thinking": "medium",
     "extensions": "inherit",
     "addExtensions": []
@@ -9,7 +9,7 @@
     "steward": {
       "agent": "steward",
       "description": "按任务保留上下文，汇总证据并提出有限派发请求。",
-      "model": "deepseek/deepseek-flash",
+      "model": "magpie/group/flash",
       "thinking": "low",
       "extensions": "none",
       "skills": "none",
@@ -22,7 +22,7 @@
         "ls",
         "write"
       ],
-      "fallbackModels": [],
+      "fallbackModels": ["magpie/group/backend"],
       "rates": {},
       "maxWorkers": 2,
       "backends": [
@@ -69,7 +69,7 @@
     "researcher": {
       "description": "外部调研：读 agents/researcher.md，查文档与网页来源。",
       "agent": "researcher",
-      "model": "magpie/group/scouting",
+      "model": "magpie/group/research",
       "thinking": "high",
       "extensions": "inherit",
       "addExtensions": [],
@@ -103,9 +103,9 @@
       "tools": ["read", "grep", "find", "ls", "write", "edit", "powershell"]
     },
     "minimal": {
-      "description": "最小依赖：无插件、无技能、无 MCP、无角色文件，真模型直连探测。",
-      "model": "deepseek/deepseek-flash",
-      "thinking": "off",
+      "description": "无扩展、技能和 MCP，经 Magpie 快速组探测。",
+      "model": "magpie/group/flash",
+      "thinking": "low",
       "extensions": "none",
       "addExtensions": [],
       "skills": "none",

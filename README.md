@@ -2,16 +2,17 @@
 
 给 pi 用的 `hc`（herdr-core）技能集，覆盖通用终端、pi 派发、角色配置和外部 AI CLI 调度。所有终端在 Herdr app 里可见、可接管，零第三方依赖，Windows 11 实测可用。
 
-## 四个 Skill
+## 五个 Skill
 
 | Skill | 职责 | 什么时候用 | 脚本 |
 |---|---|---|---|
 | `hc` | 通用持久化终端底座 | 后台跑服务/构建/测试、控制已有终端、跨机 `exec`/`file` | 原生 `hc` 命令 |
+| `hc-orchestrate` | 按需编排 | 主会话处理非简单任务 | [SKILL.md](skills/hc-orchestrate/SKILL.md) |
 | `hc-pi-setup` | 配置角色和插件 | 初始化、迁移和诊断 | `SKILL.md` |
 | `hc-pi` | pi 派给另一个 pi | 并行、隔离目录、长任务、替代 subagent 插件 | `scripts/hc-pi.mjs` |
 | `hc-cli` | pi 驱动外部 AI CLI | 调用 `agy`、`codex`、`gemini`、`cursor-agent` | `scripts/hc-cli.mjs` |
 
-安装 hc-pi 或 hc-pi-setup 会同时安装两者和 hc。首次使用请先运行 `/skill:hc-pi-setup` 检查本机模型和角色。
+任何安装组合都包含 hc-orchestrate。单独安装入口时只提供编排指引，不会安装执行脚本。安装 hc-pi 或 hc-pi-setup 会同时安装两者和 hc。首次使用请先运行 `/skill:hc-pi-setup` 检查本机模型和角色。
 
 ## 安装
 
@@ -28,7 +29,7 @@ pwsh -File .\install.ps1 -Only hc-pi
 ```
 
 - 备份统一写入 `%USERPROFILE%\.pi\agent\skill-backups\`，不留在 `skills/` 目录内，避免被 pi 递归扫描造成同名冲突。
-- 全局 `APPEND_SYSTEM.md` 写入路由指针与默认派发策略（独立调查、并行实现和评审优先派给 `hc-pi`），安装前自动备份。
+- `APPEND_SYSTEM.md` 只保留触发规则，更新前备份。新会话按任务读取 `hc-orchestrate`，再选择所需参考文档和执行 Skill。安装器不改标记以外的个人规则。
 - 前提：`hc`、`node` 在 PATH，pi 运行在 hc 终端里（`$env:HC_TERMINAL_ID` 有值）。重开 pi 会话生效。
 
 ## 用法速览
@@ -83,6 +84,9 @@ skills/
 ├── hc/
 │   ├── SKILL.md
 │   └── references/hc-commands.md
+├── hc-orchestrate/
+│   ├── SKILL.md
+│   └── references/
 ├── hc-pi-setup/SKILL.md
 ├── hc-pi/
 │   ├── SKILL.md

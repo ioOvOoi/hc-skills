@@ -1,6 +1,6 @@
 # 把 hc-skills 仓库下的 skill 装到本机 pi，并更新全局提示指针。
 # 用法：
-#   pwsh -File .\install.ps1                  # 安装全部（hc / hc-pi / hc-pi-setup / hc-cli）
+#   pwsh -File .\install.ps1                  # 安装全部（hc-orchestrate / hc / hc-pi / hc-pi-setup / hc-cli）
 #   pwsh -File .\install.ps1 -Only hc-pi      # 只装指定 skill（hc-pi/hc-cli 会自动补装 hc 底座）
 param(
     [string[]]$Only
@@ -18,6 +18,7 @@ if ($Only -and $Only.Count -gt 0) {
         if ($available -notcontains $n) { throw "未知 skill: $n（可选: $($available -join ', ')）" }
         if (-not $targets.Contains($n)) { $targets.Add($n) }
     }
+    if (!$targets.Contains("hc-orchestrate")) { $targets.Add("hc-orchestrate") }
     if ($targets.Contains("hc-pi-setup") -and !$targets.Contains("hc-pi")) { $targets.Add("hc-pi") }
     if ($targets.Contains("hc-pi") -and !$targets.Contains("hc-pi-setup")) { $targets.Add("hc-pi-setup") }
     if (($targets.Contains("hc-pi") -or $targets.Contains("hc-cli")) -and (-not $targets.Contains("hc")) -and ($available -contains "hc")) {
@@ -43,7 +44,7 @@ foreach ($sb in $staleBaks) {
     Write-Host "已移走旧备份目录（防 pi 冲突）: $moved"
 }
 
-$ts = Get-Date -Format "yyyyMMddHHmmss"
+$ts = Get-Date -Format "yyyyMMddHHmmssfffffff"
 foreach ($name in $targets) {
     $src = Join-Path $skillsSrcRoot $name
     $dst = Join-Path $skillsDir $name
@@ -63,21 +64,15 @@ if (($targets -contains "hc-pi") -and (Test-Path $profilesTpl) -and (-not (Test-
     Write-Host "已初始化对照 map: $profilesDst"
 }
 
-# 全局提示：只留 5 行路由指针，完整说明按需由各 skill 加载。
+# 仅管理入口，编排策略在 Skill 内按需加载。
 $append = Join-Path $agentDir "APPEND_SYSTEM.md"
-$block = @"
+$block = @'
 <!-- hc-skills:begin -->
-## 持久化终端与派发（hc-skills）
-
-在 hc 终端内（``HC_TERMINAL_ID`` 有值）按职责加载对应 skill：
-- 后台服务/构建/测试、控制已有终端、跨机 exec/file → ``hc`` skill。
-- 首次配置、换模型或设置角色专属插件 → ``hc-pi-setup``。
-- 派给另一个 pi → ``hc-pi`` skill。提示词读 ``~/.pi/agent/agents/*.md``，模型与插件/工具开关查 ``~/.pi/agent/hc-pi-profiles.json``（``reviewer`` / ``scout`` / ``reader`` / ``researcher`` / ``worker`` / ``planner`` / ``debugger`` / ``minimal``）。子终端名形如 ``<父>.<角色>-<slug>``，会话名 ``[父] 角色: slug``，侧栏可分辨主从。
-- 驱动外部 AI CLI（``agy`` / ``codex`` / ``gemini`` / ``cursor-agent``）→ ``hc-cli`` skill，默认只读。
-
-主会话默认把独立调查、可并行实现和交叉评审派给 ``hc-pi``。先拆成 2–4 个互不重叠的任务，自己同步推进整合与验证。有前置条件用 ``dependsOn``，同一文件只给一个写入者。简单问答、小改或紧密串行任务直接处理。子会话只执行收到的任务，不再派发。主会话读报告后核对原始证据，不能仅凭 done 宣称通过。
+## 多 Agent 协作
+主会话默认主动分工。收到非简单任务时，先读取 `hc-orchestrate` Skill，再决定拆分、派发和验收。简单问答和局部小改直接处理。
+子会话只执行分配的任务并按约定报告，不递归派发。缺少入口 Skill 时按现有能力执行，不假设工具可用。
 <!-- hc-skills:end -->
-"@
+'@
 
 $utf8NoBom = [Text.UTF8Encoding]::new($false)
 if (Test-Path $append) {

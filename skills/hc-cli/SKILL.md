@@ -10,7 +10,7 @@ description: "在 herdr-core（hc）终端里驱动外部非 pi 的 AI CLI：agy
 ## 为什么和 `hc-pi` 不同
 
 - **不要假设外部 CLI 上报 OSC 7501 状态。** `hc-pi` 依赖 pi 的 `idle/done` 状态上报；外部 CLI 的 `status` 常常恒为 `null`。
-- **优先走一次性非交互模式（`run`）。** 进程退出（`ended: true`）加 `exit_code` 是确定信号，同时要求对方把报告写入指定文件。
+- **优先走一次性非交互模式（`run`）。** 进程退出（`ended: true`）加 `exit_code` 是确定信号，还要核对本轮报告。Codex 通过 `--output-last-message` 保存最终答复，其余 CLI 按提示写入指定文件。
 - **安全默认只读。** 默认以只读/规划模式运行，绝不默认开启 `--yolo`、`--dangerously-skip-permissions` 或 `--force`；允许修改文件时必须显式传 `--write`。
 - **长 prompt 自动落盘。** Windows 命令行约 32K 上限且 `.cmd`/`.ps1` shim 易吞引号；`run` 遇到长文本或多行文本时自动写 UTF-8 文件并让 CLI 读取。
 

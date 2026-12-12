@@ -6,6 +6,36 @@
     "addExtensions": []
   },
   "profiles": {
+    "steward": {
+      "agent": "steward",
+      "description": "按任务保留上下文，汇总证据并提出有限派发请求。",
+      "model": "deepseek/deepseek-flash",
+      "thinking": "low",
+      "extensions": "none",
+      "skills": "none",
+      "mcp": false,
+      "contextFiles": false,
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls",
+        "write"
+      ],
+      "fallbackModels": [],
+      "rates": {},
+      "maxWorkers": 2,
+      "backends": [
+        "pi"
+      ],
+      "profiles": [
+        "reader",
+        "scout",
+        "reviewer"
+      ],
+      "maxTurns": 6,
+      "compactAfter": 4
+    },
     "reviewer": {
       "description": "只读评审：读 agents/reviewer.md，只给读取与写报告工具。",
       "agent": "reviewer",

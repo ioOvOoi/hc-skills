@@ -1,0 +1,19 @@
+{
+  "agent": "worker",
+  "model": "magpie/rustingstrata/Qwen4-35B-A3B-UD-IQ3_XXS",
+  "localService": {
+    "port": 18080,
+    "id": "Qwen4-35B-A3B-UD-IQ3_XXS"
+  },
+  "thinking": "off",
+  "extensions": "inherit",
+  "skills": "none",
+  "contextFiles": false,
+  "mcp": false,
+  "tools": [
+    "read",
+    "write",
+    "edit",
+    "powershell"
+  ]
+}

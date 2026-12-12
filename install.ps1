@@ -19,7 +19,9 @@ if ($Only -and $Only.Count -gt 0) {
         if (-not $targets.Contains($n)) { $targets.Add($n) }
     }
     if (!$targets.Contains("hc-orchestrate")) { $targets.Add("hc-orchestrate") }
-    if ($targets.Contains("hc-pi-setup") -and !$targets.Contains("hc-pi")) { $targets.Add("hc-pi") }
+    if ($targets.Contains("hc-pi-setup") -or $targets.Contains("hc-pi") -or $targets.Contains("hc-steward") -or $targets.Contains("hc-routing")) {
+        foreach ($n in 'hc-pi','hc-steward','hc-routing','hc-cli') { if (!$targets.Contains($n)) { $targets.Add($n) } }
+    }
     if ($targets.Contains("hc-pi") -and !$targets.Contains("hc-pi-setup")) { $targets.Add("hc-pi-setup") }
     if (($targets.Contains("hc-pi") -or $targets.Contains("hc-cli")) -and (-not $targets.Contains("hc")) -and ($available -contains "hc")) {
         $targets.Insert(0, "hc")
@@ -62,6 +64,20 @@ $profilesTpl = Join-Path $skillsSrcRoot "hc-pi\profiles.example.json"
 if (($targets -contains "hc-pi") -and (Test-Path $profilesTpl) -and (-not (Test-Path $profilesDst))) {
     Copy-Item $profilesTpl $profilesDst
     Write-Host "已初始化对照 map: $profilesDst"
+}
+
+if ($targets -contains 'hc-steward') {
+    $roles = Join-Path $agentDir 'agents'
+    New-Item -ItemType Directory -Force $roles | Out-Null
+    $role = Join-Path $roles 'steward.md'
+    if (!(Test-Path $role)) { Copy-Item (Join-Path $PSScriptRoot 'agents\steward.md') $role }
+    $map = Get-Content -Raw $profilesDst | ConvertFrom-Json -AsHashtable
+    if (!$map.profiles.Contains('steward')) {
+        $map.profiles.steward = (Get-Content -Raw $profilesTpl | ConvertFrom-Json -AsHashtable).profiles.steward
+        Copy-Item $profilesDst "$profilesDst.bak-$ts"
+        $map | ConvertTo-Json -Depth 100 | Set-Content -Encoding utf8NoBOM "$profilesDst.$ts.tmp"
+        [IO.File]::Move("$profilesDst.$ts.tmp", $profilesDst, $true)
+    }
 }
 
 # 仅管理入口，编排策略在 Skill 内按需加载。

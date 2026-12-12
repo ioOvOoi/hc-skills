@@ -165,7 +165,8 @@ async function runOnce(cliName, termName, brief, opt) {
   mkdirSync(dir, { recursive: true });
   const report = join(dir, `${termName}.md`);
 
-  const suffix = `\n\n完成后请把最终结果写入 UTF-8 文件 ${report}，不要询问确认，不要再派发子任务。`;
+  const capture = found.key === 'codex';
+  const suffix = capture ? ' 请直接回复最终结果，不写文件，不再派发。' : `\n\n完成后请把最终结果写入 UTF-8 文件 ${report}，不要询问确认，不要再派发子任务。`;
   const fullBrief = `${brief}${suffix}`;
   // 长 prompt 或含换行时落盘，避免 Windows 32K 命令行上限及 .cmd/.ps1 引号转义损坏。
   let promptArg = fullBrief;
@@ -173,10 +174,11 @@ async function runOnce(cliName, termName, brief, opt) {
   if (fullBrief.length > 1500 || /[\r\n"]/.test(fullBrief)) {
     promptFile = join(dir, `${termName}.prompt.md`);
     writeFileSync(promptFile, fullBrief, "utf8");
-    promptArg = `读取文件 ${promptFile} 并按其中全部要求执行，将最终结果写入 ${report} 后直接结束。`;
+    promptArg = capture ? `读取文件 ${promptFile} 按要求回答。` : `读取文件 ${promptFile} 并按其中全部要求执行，将最终结果写入 ${report} 后直接结束。`;
   }
 
   const cliArgs = found.adapter.buildRun(promptArg, opt);
+  if (capture) cliArgs.splice(2,0,'--output-last-message',report);
   const runArgs = ["run", "--bg", "--name", termName];
   if (opt.cwd) runArgs.push("--cwd", resolve(opt.cwd));
   runArgs.push("--", ...cliArgs);

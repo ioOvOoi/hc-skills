@@ -213,7 +213,7 @@ async function buildNames(opt, profile) {
 
   const kind = role || profileName || "worker";
   const task = String(opt.slug || "task").replace(/[^\p{L}\p{N}._-]+/gu, "-").slice(0, 32);
-  const label = `[Sub]${kind[0].toUpperCase()}${kind.slice(1)}.${task}`;
+  const label = profileName === "steward" ? `[Steward]${task}` : `[Sub]${kind[0].toUpperCase()}${kind.slice(1)}.${task}`;
   return { parent, role, label };
 }
 
@@ -221,6 +221,7 @@ async function buildNames(opt, profile) {
 
 function buildPiArgs(n, profile, opt, promptInfo) {
   const args = ["--name", n.label];
+  if (opt.session) args.push("--session", resolve(opt.session));
   const resources = [];
 
   const model = opt.model || profile.model;
@@ -299,6 +300,15 @@ async function tail(name, lines = 40) {
 async function spawn(name, opt, profileOverride) {
   const profileName = opt.profile || opt.preset;
   const profile = profileOverride || resolveProfile(profileName, opt.cwd);
+  const local = profile.localService;
+  if (local) {
+    if (process.env.HC_ALLOW_LOCAL !== '1') return {ok:false, stage:'local-disabled'};
+    try {
+      if (!Number.isInteger(local.port) || local.port < 1 || local.port > 65535 || !local.id) throw Error('本地服务配置无效');
+      const res = await fetch('http://127.0.0.1:' + local.port + '/v1/models', {redirect:'error',signal:AbortSignal.timeout(1500)});
+      if (!res.ok || !(await res.json()).data.some(m=>m.id===local.id)) throw Error('服务未列出指定模型');
+    } catch (err) { return {ok:false,stage:'local-offline',detail:err.message}; }
+  }
   const agentName = opt.agent !== undefined ? opt.agent : profile.agent;
   const promptInfo = agentName ? prepareAgentPrompt(agentName, opt.cwd) : null;
 
@@ -333,6 +343,7 @@ async function spawn(name, opt, profileOverride) {
     `parent=${n.parent}`,
     "dispatcher=hc-pi",
     `profile=${profileName || "none"}`,
+    ...(profileName === "steward" && opt.task ? [`task=${opt.task}`] : []),
   ]);
 
   // pi 启动要几秒到几十秒，按小块 wait 直到 idle/done 或超时。
@@ -374,10 +385,20 @@ async function ask(name, brief, opt) {
     writeFileSync(file, brief, "utf8");
     brief = "读取并执行任务文件 " + file;
   }
-  const full = `${brief}\n\n完成后把最终报告写入文件 ${report}（UTF-8，写完再结束本轮）。不要再派发子任务。`;
+  const suffix = opt["report-suffix"] || "不要再派发子任务。";
+  const full = `${brief}\n\n完成后把最终报告写入文件 ${report}（UTF-8，写完再结束本轮）。${suffix}`;
 
-  const s = await hcJson(["send", "--if", "idle", name, full]);
-  if (s.code !== 0) return { ok: false, stage: "send", detail: (s.stderr || s.stdout).trim() };
+  let s = await hcJson(["send", "--if", "idle", name, full]);
+  // hc 的 --if 不支持 done。仅在明确未投递且原管家仍归当前父会话时续发。
+  if (opt["task-key"] && (s.data?.error?.kind === "status_mismatch" || /"kind"\s*:\s*"status_mismatch"/.test(s.stderr))) {
+    const { data } = await hcJson(["get", name, "--json"]);
+    if (data?.address === name && process.env.HC_TERMINAL_ID && data.parent === process.env.HC_TERMINAL_ID &&
+        data.status?.state === "done" && data.labels?.dispatcher === "hc-pi" &&
+        data.labels.profile === "steward" && data.labels.task === opt["task-key"]) {
+      s = await hcJson(["send", name, full]);
+    }
+  }
+  if (s.code !== 0 || s.data?.error) return { ok: false, stage: "send", detail: (s.stderr || s.stdout).trim() };
 
   const timeout = Number(opt.timeout || 900);
   let left = timeout;

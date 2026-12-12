@@ -10,10 +10,14 @@ description: 选择管家与执行模型、限制费用、判断升级和降级�
 | 角色 | Magpie 组 |
 |---|---|
 | 未单独配置的角色 | main |
-| steward、reader、minimal | scouting |
-| scout、researcher | scouting、research |
-| worker、planner | backend、planning |
-| reviewer、debugger | review、hard |
+| steward、reader、minimal、scout | scouting |
+| researcher | research |
+| worker | backend |
+| planner | planning |
+| reviewer | review |
+| debugger | hard |
+
+只有 steward 和 minimal 默认禁用扩展。其他角色继承扩展，用 `pi --list-models group/` 检查动态注册的组。
 
 组内故障切换由 Magpie 处理。管家在后续轮次可从 scouting 升级至 backend。两个组可能共用提供方，不能据此认定额度独立。使用 `pi -ne --list-models group/` 核对无扩展角色的组与全部升级目标。用 `magpie group <组名>` 核对成员顺序和固定推理级别。未取得真实成员计费时保留未知费用，不给混合组套单一价格。
 

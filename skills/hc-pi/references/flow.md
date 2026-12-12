@@ -27,7 +27,7 @@
 ]
 ```
 
-- `name` 必填，作为 slug；终端名由父名、角色和 slug 拼成。
+- `name` 必填，作为 slug；pi 显示角色和任务缩写。
 - `brief` 必填。
 - `profile`（兼容 `preset`）可选，取 `hc-pi-profiles.json` 下的名字，或 `~/.pi/agent/agents/` 下的 `.md` 角色名。
 - `fanout` 参数：`--max`（默认 `4`）、`--out`（输出目录）、`--keep`（完成后保留终端不自动 `hc kill`）。
@@ -51,16 +51,16 @@
 
 ## 依赖和输出
 
-每个 job 可带 `dependsOn` 字符串数组，引用本批次的 name。允许前向引用。启动前拒绝空批次、重名、终端名冲突、未知依赖、循环和无效并发数。结果按输入顺序排列，task 是原任务名，terminal 是 hc 地址。报告按轮次分配唯一路径。默认每批创建独立临时目录，读取返回的 summary 路径。显式指定 --out 时请每批使用不同目录，避免覆盖汇总文件。投递被拒或任务阻塞时保留终端供检查。超过 1500 字符的任务说明写入输出目录，按敏感资料管理。
+每个 job 可带 `dependsOn` 字符串数组，引用本批次的 name。允许前向引用。启动前拒绝空批次、重名、会话名冲突、未知依赖、循环和无效并发数。结果按输入顺序排列，task 是原任务名，terminal 是 hc 地址。报告按轮次分配唯一路径。默认每批创建独立临时目录，读取返回的 summary 路径。显式指定 --out 时请每批使用不同目录，避免覆盖汇总文件。投递被拒或任务阻塞时保留终端供检查。超过 1500 字符的任务说明写入输出目录，按敏感资料管理。
 
 ## result.json
 
 ```json
 [
   { "name": "rev-auth", "profile": "reviewer", "ok": true, "stage": "done",
-    "report": "C:\\reports\\main.reviewer-rev-auth.md" },
+    "report": "C:\\reports\\t123-示例编号.md" },
   { "name": "impl-parser", "profile": "worker", "ok": false, "stage": "no-report",
-    "report": "C:\\reports\\main.worker-impl-parser.md", "detail": "屏幕最后 40 行" }
+    "report": "C:\\reports\\t124-示例编号.md", "detail": "屏幕最后 40 行" }
 ]
 ```
 
@@ -91,6 +91,6 @@ worker 默认 `--outlive-parent`：父 pi 退出后仍在跑，结果照旧写�
 
 ## 命名
 
-- 终端名：`<父>.<角色>-<slug>`，只允许 `a-z 0-9 - _ .`，长度 32。
-- pi 会话名：`[父] 角色: slug`。
+- hc 不传别名，用返回地址控制。pi 标题示例为 `[Sub]Reviewer.auth`。
+- `done` 和 `no-report` 默认检查终端状态再回收。`cleanup.removed` 才表示移除成功。`retained` 表示未回收。`quota` 表示最近错误明确指出额度耗尽。错误或阻塞保留现场，按 hc-orchestrate 的恢复指引处理。
 - 标签：`role`、`parent`、`profile`。

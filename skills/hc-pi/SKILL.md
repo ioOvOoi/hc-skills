@@ -15,8 +15,7 @@ description: "在 herdr-core（hc）终端里启动、派活、等待、收结�
 
 ## 命名：一眼看出主从
 
-- 终端名：`<父>.<角色>-<slug>`，例如 `main.reviewer-auth`。父名取自当前 hc 终端，取不到时为 `main`。
-- pi 会话名：`[父] 角色: slug`，例如 `[main] reviewer: auth`（通过 `--name` 写入）。
+- 父对话下显示 `[Sub]Reviewer.auth`。用简短任务名，支持中文。hc 不设别名，控制时只用返回的 `terminal` 地址。
 - 终端标签：`role=reviewer parent=main profile=reviewer`，可用 `hc ls --label` 过滤。
 
 ## 对照 Map：查看与使用
@@ -32,13 +31,13 @@ node $S profiles        # 查看当前生效的对照 map 路径、模型、插�
 
 ```powershell
 # 1. 起 worker（profile 查对照 map，自动读取 agents/reviewer.md）
-node $S spawn auth --profile reviewer --cwd A:\repo --ready-timeout 180
+$child = node $S spawn auth --profile reviewer --cwd A:\repo --ready-timeout 180 | ConvertFrom-Json
+if (!$child.ok) { throw $child.detail }
 
-# 2. 派活（用 spawn 返回的 name）
-node $S ask main.reviewer-auth --file A:\briefs\review-auth.md --out A:\reports --timeout 900
+# 2. 派活（用 spawn 返回的 terminal）
+node $S ask $child.terminal --file A:\briefs\review-auth.md --out A:\reports --timeout 900
 
-# 3. 读 content / report；stop 收尾
-node $S stop main.reviewer-auth --rm
+# 3. 核对 content、report 和 cleanup.removed。需要多轮时，前几轮 ask 加 --keep。
 ```
 
 `--preset` 是 `--profile` 的兼容别名；`--role` 可覆盖默认角色名；`--agent` 可指定不同的 `agents/<name>.md`。
@@ -107,5 +106,6 @@ node $S spawn rev3 --profile reviewer --tools "read,grep,find,ls,write,powershel
 - **`hc run` 会解析 `.cmd` shim，`hc exec` 不会。** 启动 pi 只能走 `run`。
 - **worker 默认活过父会话**：`spawn` 传 `--outlive-parent`，pi 重启不会杀掉在跑的活。要跟父同死加 `--die-with-parent`。
 - **别把 `hc run --keep` 当保活**：它是「用 OSC 7577 恢复丢失终端」，不是「活过父进程」。
+- `ask` 默认回收当前父会话创建的 hc-pi 子终端。`fanout` 默认回收本批已结束任务。仅需多轮时使用 `--keep`。遇到 `quota` 先读 hc-orchestrate 的 `references/recovery.md`，优先在原终端 `/model` 换模型。替代报告验收后用 `stop <地址> --rm` 清理旧终端。
 - **阻塞先读屏**：`hc read <name>`，缺少授权时交还用户，确认终端归属后再决定是否停止。
 - **`-e` / `--skill` 路径先校验**：`spawn` 发现路径不存在时直接返回 `bad-path`，不会启动一个立刻退出的 pi。

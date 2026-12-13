@@ -8,11 +8,28 @@
 
 可选的 [本地 worker 示例](examples/local-worker.json) 是一个角色对象。按本机 pi 注册信息修改，然后加入配置的 profiles.local-worker。仅在允许本地推理时为派发进程设置 HC_ALLOW_LOCAL=1，并指定该角色。脚本不会启动推理服务。服务探测只确认模型列表，不保证工具调用可用。先在临时目录验证写入、运行和报告，再交给它独立开发任务。不要在游戏期间启用。本开关只约束配置了 localService 的角色。
 
-## 七个 Skill
+## 为当前任务指定模式
+
+默认自动选择。以下命令由 pi 加载 Skill，参数由主会话转交脚本。
+
+```text
+/skill:hc-swarm --max 6 并行调查性能瓶颈
+/skill:hc-swarm --steward --review 只读审核当前改动
+/skill:hc-team --steward --max 4 实现接口迁移
+/skill:hc-steward 整理构建日志并持续跟进
+/skill:hc-solo 独立修复这个拼写错误
+```
+
+显式模式由提示词约束。mode.mjs 校验蜂群和团队每批实际执行的终端、报告与回收。团队跨阶段依赖和单人禁派由主会话遵守。
+
+## 十个 Skill
 
 | Skill | 职责 | 什么时候用 | 脚本 |
 |---|---|---|---|
 | `hc` | 通用持久化终端底座 | 后台跑服务/构建/测试、控制已有终端、跨机 `exec`/`file` | 原生 `hc` 命令 |
+| `hc-swarm` | 蜂群 | 调查与交叉审核 | [SKILL.md](skills/hc-swarm/SKILL.md) |
+| `hc-team` | 团队 | 分票开发与集成 | [SKILL.md](skills/hc-team/SKILL.md) |
+| `hc-solo` | 单人 | 禁止委派 | [SKILL.md](skills/hc-solo/SKILL.md) |
 | `hc-steward` | 持久管家 | 同任务复用、派发与恢复 | [SKILL.md](skills/hc-steward/SKILL.md) |
 | `hc-routing` | 模型路由 | 成本、升级和降级 | [SKILL.md](skills/hc-routing/SKILL.md) |
 | `hc-orchestrate` | 按需编排 | 主会话处理非简单任务 | [SKILL.md](skills/hc-orchestrate/SKILL.md) |
@@ -20,7 +37,7 @@
 | `hc-pi` | pi 派给另一个 pi | 并行、隔离目录、长任务、替代 subagent 插件 | `scripts/hc-pi.mjs` |
 | `hc-cli` | pi 驱动外部 AI CLI | 调用 `agy`、`codex`、`gemini`、`cursor-agent` | `scripts/hc-cli.mjs` |
 
-任何安装组合都包含 hc-orchestrate。单独安装入口时只提供编排指引，不会安装执行脚本。安装 hc-pi、hc-pi-setup、hc-steward 或 hc-routing 将补齐七个 Skill。首次安装补入缺失的 steward 角色与配置，已有角色保留。参见[调研和试验设计](docs/steward-research.md)。首次使用请先运行 `/skill:hc-pi-setup` 检查本机模型和角色。
+任何安装组合都包含 hc-orchestrate。单独安装入口时只提供编排指引，不会安装执行脚本。安装 hc-pi、hc-pi-setup、hc-steward、hc-routing、hc-team 或 hc-swarm 将补齐十个 Skill。首次安装补入缺失的 steward 角色与配置，已有角色保留。参见[调研和试验设计](docs/steward-research.md)。首次使用请先运行 `/skill:hc-pi-setup` 检查本机模型和角色。
 
 ## 主动管理 pi 会话
 

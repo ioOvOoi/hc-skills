@@ -16,7 +16,8 @@ function fakeHc() {
     if (args[0] === 'run' && mode === 'collision') return cb({code:1}, '', 'name exists');
     if (args[0] === 'send' && mode !== 'stale') {
       const path = args.at(-1).split('写入文件 ')[1].split('（UTF-8')[0];
-      writeFileSync(path, mode === 'empty' ? '  ' : '新报告');
+      if (mode === 'unreadable') process.getBuiltinModule('fs').mkdirSync(path);
+      else writeFileSync(path, mode === 'empty' ? '  ' : '新报告');
     }
     if (args[0] === 'get') return cb(null, JSON.stringify({address:'t123', parent:mode === 'foreign' ? 't2' : 't1', labels:mode === 'untagged' ? {} : {dispatcher:'hc-pi'}, status:{state:'done'}}), '');
     if (args[0] === 'rm' && mode === 'jsonfail') return cb(null, '{"error":{"message":"busy"}}', '');
@@ -33,7 +34,7 @@ function fakeHc() {
   process.getBuiltinModule('module').syncBuiltinESMExports();
 }
 
-for (const [mode, stage] of Object.entries({collision:'run', exit:'run-exit', empty:'no-report', stale:'no-report', success:'done', quota:'quota', limit:'error', blocked:'blocked', rmfail:'done', jsonfail:'done'})) {
+for (const [mode, stage] of Object.entries({collision:'run', exit:'run-exit', empty:'no-report', unreadable:'no-report', stale:'no-report', success:'done', quota:'quota', limit:'error', blocked:'blocked', rmfail:'done', jsonfail:'done'})) {
   test('派发器 ' + mode, t => {
     // 各场景使用独立目录。
 

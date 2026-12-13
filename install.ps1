@@ -1,6 +1,6 @@
 # 把 hc-skills 仓库下的 skill 装到本机 pi，并更新全局提示指针。
 # 用法：
-#   pwsh -File .\install.ps1                  # 安装全部（hc-orchestrate / hc / hc-pi / hc-pi-setup / hc-cli）
+#   pwsh -File .\install.ps1                  # 安装全部 Skill
 #   pwsh -File .\install.ps1 -Only hc-pi      # 只装指定 skill（hc-pi/hc-cli 会自动补装 hc 底座）
 param(
     [string[]]$Only
@@ -19,8 +19,8 @@ if ($Only -and $Only.Count -gt 0) {
         if (-not $targets.Contains($n)) { $targets.Add($n) }
     }
     if (!$targets.Contains("hc-orchestrate")) { $targets.Add("hc-orchestrate") }
-    if ($targets.Contains("hc-pi-setup") -or $targets.Contains("hc-pi") -or $targets.Contains("hc-steward") -or $targets.Contains("hc-routing")) {
-        foreach ($n in 'hc-pi','hc-steward','hc-routing','hc-cli') { if (!$targets.Contains($n)) { $targets.Add($n) } }
+    if ($targets.Contains("hc-pi-setup") -or $targets.Contains("hc-pi") -or $targets.Contains("hc-steward") -or $targets.Contains("hc-routing") -or $targets.Contains("hc-swarm") -or $targets.Contains("hc-team")) {
+        foreach ($n in 'hc-pi','hc-steward','hc-routing','hc-cli','hc-swarm','hc-team','hc-solo') { if (!$targets.Contains($n)) { $targets.Add($n) } }
     }
     if ($targets.Contains("hc-pi") -and !$targets.Contains("hc-pi-setup")) { $targets.Add("hc-pi-setup") }
     if (($targets.Contains("hc-pi") -or $targets.Contains("hc-cli")) -and (-not $targets.Contains("hc")) -and ($available -contains "hc")) {
